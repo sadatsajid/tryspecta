@@ -1,67 +1,83 @@
-# Design System Strategy: High-End Editorial Precision
+# Design System: Editorial Sophistication
 
 ## 1. Overview & Creative North Star
-**Creative North Star: "The Curated Lens"**
+The Creative North Star for this design system is **"The Digital Curator."** 
 
-This design system is not a template; it is a digital exhibition. Inspired by luxury editorial layouts and high-precision eyewear craftsmanship, it prioritizes clarity, structural integrity, and generous breathing room. To achieve a signature "upscale" feel, we move away from standard UI patterns in favor of intentional asymmetry and architectural blocking.
+Unlike traditional e-commerce platforms that rely on dense grids and aggressive "buy" signals, this system treats the screen like the pages of a high-end fashion editorial. It is built on the principles of **Airy Minimalism** and **Intentional Asymmetry**. We move away from the "template" look by using exaggerated whitespace, overlapping photographic elements, and a typographic scale that favors dramatic displays alongside quiet, functional labels. The goal is to make the user feel like they are browsing a gallery, where every frame is a curated piece of art.
 
-The system breaks the "generic grid" by utilizing stark, high-contrast monochrome tones and expansive whitespace. By treating the viewport as a canvas rather than a container, we allow products to breathe, reflecting the same precision found in premium optical engineering.
+---
 
-## 2. Colors & Tonal Architecture
-The palette is a disciplined monochrome range designed to focus the user's eye entirely on the product photography and typography.
+## 2. Colors & Tonal Depth
+The palette is a sophisticated blend of warm neutrals (`background: #fcf9f6`), muted earth tones (`secondary: #7d5643`), and deep charcoals (`on_surface: #323330`). 
 
-*   **Primary Identity:** `primary` (#000000) for high-impact text and core UI elements; `surface` (#f9f9f9) for the primary canvas.
-*   **The "No-Line" Rule:** Standard 1px solid borders for sectioning are strictly prohibited. Boundaries between major content sections must be defined by shifts in background tokens—for example, moving from `surface` to `surface-container-low` (#f3f3f4). This creates a sophisticated, "blocked" look rather than a boxed one.
-*   **Surface Hierarchy & Nesting:** Treat the UI as a series of stacked, fine-paper layers. 
-    *   **Level 0 (Base):** `surface` (#f9f9f9)
-    *   **Level 1 (Sections):** `surface-container` (#eeeeee)
-    *   **Level 2 (Interactive/Floating):** `surface-container-lowest` (#ffffff)
-*   **The "Glass & Gradient" Rule:** To prevent the monochrome palette from feeling "flat," use `surface_bright` with a 60% opacity and `backdrop-blur: 20px` for floating navigation bars or overlays. For primary CTAs, use a subtle linear gradient transitioning from `primary` (#000000) to `primary_container` (#3b3b3b) at a 45-degree angle to add tactile depth.
+### The "No-Line" Rule
+To maintain a premium, seamless feel, **1px solid borders are strictly prohibited for sectioning.** Boundaries must be defined solely through background color shifts. Use `surface_container_low` for secondary sections sitting on a `surface` background. This creates "soft lanes" for the eye to follow without the visual clutter of wireframes.
 
-## 3. Typography: The Editorial Voice
-Typography is the cornerstone of this system. The contrast between a sophisticated serif and a technical sans-serif mimics the balance of fashion and medical-grade precision.
+### Surface Hierarchy & Nesting
+Treat the UI as a series of physical layers—like stacked sheets of fine vellum paper. 
+- **Base Layer:** `surface` (#fcf9f6) for the overall canvas.
+- **Mid Layer:** `surface_container` (#f0eeea) for larger content blocks or sidebars.
+- **Top Layer:** `surface_container_lowest` (#ffffff) for high-priority cards or interactive elements.
+Nesting these tiers provides a natural, soft depth that feels "built" rather than "drawn."
 
-*   **Display & Headlines (Newsreader):** Use for storytelling and high-level headings. The serif evokes a sense of heritage and luxury. 
-    *   *Rule:* `display-lg` (3.5rem) should always have generous leading (1.1) and never be paired with heavy borders.
-*   **Body & Interface (Manrope):** Use for technical details, navigation, and long-form text. The clean, geometric sans-serif ensures maximum legibility and a modern, "tech-forward" feel.
-*   **Hierarchy as Identity:** Use `label-md` (all-caps, tracked out 10%) for secondary metadata to create an "archival" look similar to premium labeling.
+### The "Glass & Gradient" Rule
+For floating elements like sticky navigation or hovering "Quick View" modals, use **Glassmorphism**. Apply `surface` with 80% opacity and a `backdrop-blur` of 20px. 
+**Signature Polish:** For primary CTA backgrounds or hero section accents, utilize a subtle linear gradient transitioning from `primary` (#605f5f) to `primary_dim` (#545353) to add tactile soul and a satin-like finish.
+
+---
+
+## 3. Typography
+We utilize **Manrope** across all levels, relying on weight and scale rather than font mixing to achieve authority.
+
+- **Display (lg/md/sm):** These are our "Editorial Hooks." Use `display-lg` (3.5rem) with tight tracking (-0.02em) for hero headlines to create a bold, modern impact.
+- **Headline (lg/md/sm):** Reserved for section titles. These should feel rhythmic and spacious.
+- **Title (lg/md/sm):** Used for product names and card titles. Use `title-lg` (1.375rem) to ensure legibility while maintaining a "boutique" feel.
+- **Body (lg/md/sm):** Standardized on `body-lg` (1rem) for readability. Ensure a generous line-height (1.6) to support the "Airy" aesthetic.
+- **Labels:** Micro-copy uses `label-md` (0.75rem) in `secondary` or `on_surface_variant` to distinguish functional data from narrative content.
+
+---
 
 ## 4. Elevation & Depth
-In this design system, depth is achieved through "Tonal Layering" rather than heavy drop shadows.
+In this system, elevation is an atmospheric quality, not a structural one.
 
-*   **The Layering Principle:** Avoid shadows on static cards. Instead, place a `surface-container-lowest` (#ffffff) card against a `surface-container` (#eeeeee) background. The subtle 2-bit color shift provides all the "lift" required for a premium aesthetic.
-*   **Ambient Shadows:** For floating elements (like a "Style Advisor" modal), use an ultra-diffused shadow: `box-shadow: 0 20px 50px rgba(0, 0, 0, 0.04)`. The shadow must feel like natural ambient light, not a digital effect.
-*   **The "Ghost Border" Fallback:** If a container requires a boundary (e.g., in a product grid), use a "Ghost Border": `outline-variant` (#c6c6c6) at 20% opacity. 100% opaque borders are too aggressive for this system’s minimalist ethos.
-*   **Sharpness:** All corners are `0px` (Sharp). This reinforces the feeling of precision, glass-cutting, and architectural rigor.
+- **The Layering Principle:** Avoid "Drop Shadows" for standard cards. Instead, stack `surface_container_highest` items atop `surface` backgrounds to create a "Natural Lift."
+- **Ambient Shadows:** When a true float is required (e.g., a "Sign Up" dropdown), use a `0 24px 48px` blur with 6% opacity. The shadow color must be a tinted version of `on_surface` (#323330), never pure black, to mimic natural ambient light.
+- **The "Ghost Border" Fallback:** If a border is required for accessibility, use the `outline_variant` (#b3b2ae) at **15% opacity**. High-contrast, opaque borders are forbidden.
+
+---
 
 ## 5. Components
 
 ### Buttons
-*   **Primary:** Solid `primary` (#000000) with `on_primary` (#e2e2e2) text. Sharp corners, 16px vertical padding, 32px horizontal.
-*   **Secondary (Outlined):** `outline` (#777777) at 1px thickness. High-contrast hover state where the background shifts to `primary`.
-*   **Tertiary (Text):** `primary` text with a 1px underline that disappears on hover to signal interactivity through subtraction.
+- **Primary:** `primary` background with `on_primary` text. Use `md` (0.375rem) roundedness. Add a trailing "Arrow" icon for directional flow.
+- **Secondary:** Transparent background with a `Ghost Border` and `primary` text.
+- **States:** On hover, primary buttons should shift to `primary_dim`.
 
-### Input Fields & Search
-*   **Styling:** Forgo the "box" look. Use a single bottom border using `outline` (#777777). 
-*   **States:** On focus, the bottom border transitions to `primary` (#000000). Error states use `error` (#ba1a1a) text only, keeping the border black to maintain visual poise.
+### Chips & Filters
+- **Selection Chips:** Use `surface_container_highest` for unselected and `primary` for selected. 
+- **Style:** Forbid the use of heavy outlines. Separation is achieved through the `secondary_fixed` (#ffdbcb) soft background for active states.
 
-### Cards & Product Lists
-*   **The Rule of No Dividers:** Forbid the use of horizontal divider lines. Use `spacing-8` (32px) or background tonal shifts (`surface-variant`) to separate items.
-*   **Overlapping Elements:** To break the "template" feel, allow product imagery to slightly overlap container boundaries or bleed into the next section.
+### Input Fields
+- **Text Inputs:** Use `surface_container_low` as the fill. 
+- **Interaction:** The label should be `label-md`. On focus, the field transitions to a `Ghost Border` of `primary` at 40% opacity. No heavy focus rings.
 
-### Signature Component: The "Precision Scrubber"
-A custom pagination/slider indicator (based on the `secondary_fixed` token). Use small, sharp rectangles rather than dots. The active state should be a stark `primary` (#000000) block, while inactive states remain `surface_variant` (#e2e2e2).
+### Cards & Lists
+- **The Divider Rule:** **Prohibit the use of divider lines.** Use vertical white space (32px or 48px) from the spacing scale or subtle shifts from `surface` to `surface_container` to separate content.
+- **Product Cards:** Image should be the hero. Text should be left-aligned with `title-sm` for the product name and `label-md` for the price.
+
+### Hero Imagery
+- **Organic Masking:** As seen in the reference, use soft-edged gradients or organic masks on product/lifestyle photography to blend the subject into the `background`. This breaks the "box" feel of standard web imagery.
+
+---
 
 ## 6. Do's and Don'ts
 
 ### Do:
-*   **Do** use extreme whitespace. If you think there is enough room, add 20% more.
-*   **Do** use "Negative Space" as a design element—let the background color be as important as the content.
-*   **Do** ensure all imagery is high-contrast and follows the monochrome or desaturated aesthetic.
-*   **Do** align text to a strict vertical axis to maintain the "Editorial" structure.
+- **Do** prioritize asymmetrical layouts. Let an image bleed off one side of the screen while text remains centered.
+- **Do** use `secondary_container` (#ffdbcb) for subtle highlights, like a "New Arrival" tag or a hover state.
+- **Do** embrace extreme whitespace. If a section feels "empty," it’s likely working correctly.
 
 ### Don't:
-*   **Don't** use rounded corners (`0px` is the absolute standard).
-*   **Don't** use 100% opaque, 1px borders to separate content sections.
-*   **Don't** use traditional "blue" for links or "yellow" for warnings; stick to the `error` and `primary` tokens.
-*   **Don't** crowd the "Shop" or "Discover" buttons; they need a minimum of 40px clearance from other elements.
+- **Don't** use 100% black (#000000). Use `on_surface` (#323330) for all "black" text to maintain a soft, ink-on-paper look.
+- **Don't** use sharp corners. Stick to the `DEFAULT` (0.25rem) or `md` (0.375rem) roundedness to keep the aesthetic approachable and premium.
+- **Don't** crowd the navigation. Keep menu items sparse (4-5 max) to maintain the editorial focus.

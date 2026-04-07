@@ -1,0 +1,582 @@
+/* ─── Page Shell ─────────────────────────────────────────────────── */
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  color: #323330;
+}
+
+.main {
+  flex: 1;
+}
+
+/* ─── Hero Section ───────────────────────────────────────────────── */
+
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: calc(100svh - 68px);
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 56px);
+}
+
+/* ─── Hero Content (left) ────────────────────────────────────────── */
+
+.heroContent {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(48px, 6vw, 96px) clamp(16px, 3vw, 48px) clamp(48px, 6vw, 96px) 0;
+  max-width: 520px;
+}
+
+.heroHeadline {
+  font-size: clamp(36px, 4.5vw, 58px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: #1a1a1a;
+}
+
+.heroDescription {
+  margin-top: clamp(18px, 2vw, 28px);
+  font-size: clamp(13px, 1vw, 15px);
+  font-weight: 400;
+  line-height: 1.65;
+  color: #666;
+  max-width: 440px;
+}
+
+.shopButton {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: clamp(24px, 3vw, 40px);
+  padding: 0 28px;
+  height: 48px;
+  background: #1a1a1a;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-radius: 8px;
+  transition: background-color 160ms ease;
+}
+
+.shopButton:hover,
+.shopButton:focus-visible {
+  background: #323330;
+}
+
+/* ─── Hero Image (right) ─────────────────────────────────────────── */
+
+.heroImageWrap {
+  position: relative;
+  overflow: hidden;
+  /*
+   * Warm radial glow: mimics the peach/salmon aura in the design reference.
+   */
+  background: radial-gradient(
+    ellipse 80% 70% at 58% 28%,
+    #f5b898 0%,
+    #fac8aa 18%,
+    #fde0cf 38%,
+    #fff0e8 58%,
+    #ffffff 80%
+  );
+}
+
+.heroImage {
+  object-fit: cover;
+  object-position: 50% 15%;
+  /*
+   * Organic mask: soft radial fade so the subject blends into the gradient
+   * background without a hard rectangular crop.
+   */
+  mask-image: radial-gradient(
+    ellipse 72% 82% at 52% 38%,
+    black 35%,
+    transparent 75%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 72% 82% at 52% 38%,
+    black 35%,
+    transparent 75%
+  );
+}
+
+/* White fade-out gradient overlay at bottom and sides */
+.heroImageWrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+      ellipse 100% 100% at 50% 50%,
+      transparent 40%,
+      rgba(255, 255, 255, 0.5) 65%,
+      rgba(255, 255, 255, 0.9) 82%
+    ),
+    linear-gradient(to bottom, transparent 50%, rgba(255, 255, 255, 0.85) 88%);
+  pointer-events: none;
+}
+
+/* ─── Shop Frames by Lens Type ───────────────────────────────────── */
+
+.lensTypeSection {
+  background: #ffffff;
+  padding: clamp(56px, 8vw, 112px) clamp(20px, 4vw, 56px);
+}
+
+.lensTypeInner {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.lensTypeTitle {
+  text-align: center;
+  font-size: clamp(28px, 3.5vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #1a1a1a;
+}
+
+.lensTypeLead {
+  margin-top: clamp(12px, 2vw, 18px);
+  text-align: center;
+  font-size: clamp(15px, 1.2vw, 17px);
+  font-weight: 400;
+  line-height: 1.5;
+  color: #4b5563;
+}
+
+.lensTypeSub {
+  margin-top: 6px;
+  max-width: 640px;
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+  font-size: clamp(14px, 1.1vw, 16px);
+  font-weight: 400;
+  line-height: 1.6;
+  color: #4b5563;
+}
+
+.lensCardGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(20px, 2.5vw, 32px);
+  margin-top: clamp(40px, 5vw, 64px);
+}
+
+.lensCard {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(50, 51, 48, 0.08);
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.lensCard:hover,
+.lensCard:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: 0 28px 60px rgba(50, 51, 48, 0.12);
+}
+
+.lensCard:focus-visible {
+  outline: 2px solid #1a1a1a;
+  outline-offset: 4px;
+}
+
+.lensCardImageWrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Per-card ambient glow (behind photo) */
+.lensCardGlowBlue .lensCardImageWrap {
+  background: radial-gradient(
+    ellipse 85% 75% at 50% 22%,
+    #9ec8f5 0%,
+    #d4e8fb 35%,
+    #f5f9ff 65%,
+    #ffffff 92%
+  );
+}
+
+.lensCardGlowPeach .lensCardImageWrap {
+  background: radial-gradient(
+    ellipse 85% 75% at 50% 22%,
+    #f5b898 0%,
+    #fcd9c4 35%,
+    #fff0e8 65%,
+    #ffffff 92%
+  );
+}
+
+.lensCardGlowGold .lensCardImageWrap {
+  background: radial-gradient(
+    ellipse 85% 75% at 50% 22%,
+    #e8d49a 0%,
+    #f5e8c8 38%,
+    #fff9ec 68%,
+    #ffffff 92%
+  );
+}
+
+.lensCardImage {
+  object-fit: cover;
+  z-index: 1;
+}
+
+.lensCardImageWrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 38%,
+    rgba(255, 255, 255, 0.55) 72%,
+    rgba(255, 255, 255, 0.96) 92%
+  );
+}
+
+.lensCardFooter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(20px, 3vw, 32px);
+}
+
+.lensCardLabel {
+  font-size: clamp(13px, 1.05vw, 15px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1a1a1a;
+  line-height: 1.25;
+  max-width: 62%;
+}
+
+.lensCardAction {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #000000;
+  color: #ffffff;
+  transition: transform 180ms ease, background-color 180ms ease;
+}
+
+.lensCard:hover .lensCardAction,
+.lensCard:focus-visible .lensCardAction {
+  transform: scale(1.06);
+  background: #323330;
+}
+
+/* ─── Brands ─────────────────────────────────────────────────────── */
+
+.brands {
+  background: #fafaf9;
+  border-top: 1px solid rgba(50, 51, 48, 0.06);
+  border-bottom: 1px solid rgba(50, 51, 48, 0.06);
+  padding: clamp(48px, 7vw, 88px) clamp(20px, 4vw, 56px);
+}
+
+.brandsInner {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.brandsHeader {
+  text-align: center;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.brandsTitle {
+  font-size: clamp(26px, 3.5vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #1a1a1a;
+}
+
+.brandsSub {
+  margin-top: 14px;
+  font-size: clamp(14px, 1.1vw, 16px);
+  font-weight: 400;
+  line-height: 1.65;
+  color: #4b5563;
+}
+
+.brandsGrid {
+  list-style: none;
+  margin: clamp(32px, 5vw, 48px) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: clamp(14px, 2vw, 20px);
+}
+
+.brandCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: clamp(18px, 2.5vw, 24px) 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(26, 26, 26, 0.1);
+  background: #ffffff;
+  box-shadow: 0 1px 0 rgba(50, 51, 48, 0.04);
+}
+
+.brandLogoWrap {
+  position: relative;
+  width: 100%;
+  height: 48px;
+}
+
+.brandLogo {
+  object-fit: contain;
+  object-position: center;
+}
+
+.brandName {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #6b7280;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.brandsPageLinkWrap {
+  margin: clamp(28px, 4vw, 40px) 0 0;
+  text-align: center;
+}
+
+.brandsPageLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1a1a1a;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 150ms ease;
+}
+
+.brandsPageLink:hover,
+.brandsPageLink:focus-visible {
+  border-bottom-color: #1a1a1a;
+}
+
+.brandsPageLink:focus-visible {
+  outline: 2px solid #1a1a1a;
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+/* ─── Fan favorites ─────────────────────────────────────────────── */
+
+.favorites {
+  max-width: 1200px;
+  margin: clamp(64px, 10vw, 100px) auto 0;
+  padding: clamp(40px, 6vw, 56px) clamp(20px, 4vw, 56px) 0;
+}
+
+.favoritesHeader {
+  text-align: center;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.favoritesTitle {
+  font-size: clamp(26px, 3.5vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #1a1a1a;
+}
+
+.favoritesSub {
+  margin-top: 14px;
+  font-size: clamp(14px, 1.1vw, 16px);
+  font-weight: 400;
+  line-height: 1.65;
+  color: #4b5563;
+}
+
+.favoritesRow {
+  margin-top: clamp(32px, 5vw, 48px);
+  display: flex;
+  gap: clamp(12px, 2vw, 18px);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 clamp(20px, 4vw, 56px);
+  padding: 4px 0 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.favoritesRow::-webkit-scrollbar {
+  height: 6px;
+}
+
+.favoritesRow::-webkit-scrollbar-thumb {
+  background: #ddd;
+  border-radius: 3px;
+}
+
+.favoriteCard {
+  position: relative;
+  flex: 0 0 min(160px, 26vw);
+  min-width: 140px;
+  aspect-ratio: 3 / 4;
+  border-radius: 20px;
+  overflow: hidden;
+  scroll-snap-align: start;
+  box-shadow: 0 12px 32px rgba(50, 51, 48, 0.08);
+}
+
+.favoriteImg {
+  object-fit: cover;
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: clamp(24px, 4vw, 36px);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #d1d5db;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: background 160ms ease, width 160ms ease;
+}
+
+.dotActive {
+  width: 28px;
+  background: #1a1a1a;
+  border-radius: 999px;
+}
+
+/* ─── Categories Section ─────────────────────────────────────────── */
+
+.categories {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(40px, 5vw, 72px) clamp(20px, 4vw, 56px);
+}
+
+.categoriesHeadline {
+  font-size: clamp(28px, 4vw, 50px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: #1a1a1a;
+}
+
+.categoryTabs {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(16px, 2.5vw, 32px);
+  margin-top: clamp(16px, 2vw, 24px);
+}
+
+.categoryTab {
+  padding: 0 0 6px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: clamp(14px, 1.1vw, 17px);
+  font-weight: 400;
+  color: #888;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.categoryTab:hover,
+.categoryTab:focus-visible {
+  color: #1a1a1a;
+}
+
+.categoryTabActive {
+  color: #1a1a1a;
+  font-weight: 500;
+  border-bottom: 2px solid #1a1a1a;
+}
+
+/* ─── Responsive ─────────────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .lensCardGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .favoriteCard {
+    flex: 0 0 min(140px, 42vw);
+    min-width: 120px;
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    padding-top: 0;
+  }
+
+  .heroImageWrap {
+    min-height: 52vw;
+    order: -1;
+  }
+
+  .heroContent {
+    padding: clamp(32px, 5vw, 56px) 0;
+    max-width: 100%;
+  }
+
+  .heroHeadline {
+    font-size: clamp(32px, 7vw, 52px);
+  }
+}
+
+@media (max-width: 600px) {
+  .heroImageWrap {
+    min-height: 72vw;
+  }
+
+  .shopButton {
+    align-self: stretch;
+    justify-content: center;
+  }
+
+  .categoryTabs {
+    flex-wrap: wrap;
+    gap: 12px 20px;
+  }
+}

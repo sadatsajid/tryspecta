@@ -1,0 +1,151 @@
+/* Shared with landing — matches tryspecta-hero header pattern */
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.headerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 56px);
+  height: 68px;
+}
+
+.logo {
+  flex-shrink: 0;
+  font-size: clamp(18px, 1.5vw, 22px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #1a1a1a;
+  line-height: 1;
+  transition: opacity 150ms ease;
+}
+
+.logo:hover {
+  opacity: 0.7;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.5vw, 36px);
+}
+
+.navLink {
+  font-size: clamp(13px, 1vw, 15px);
+  font-weight: 400;
+  color: #444;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+
+.navLink:hover,
+.navLink:focus-visible {
+  color: #1a1a1a;
+}
+
+.navLinkCurrent {
+  color: #1a1a1a;
+  font-weight: 600;
+}
+
+.headerActions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: #444;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.iconButton:hover,
+.iconButton:focus-visible {
+  color: #1a1a1a;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.signUpButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 18px;
+  height: 38px;
+  background: #1a1a1a;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 500;
+  border-radius: 8px;
+  white-space: nowrap;
+  transition: background-color 160ms ease;
+}
+
+.signUpButton:hover,
+.signUpButton:focus-visible {
+  background: #323330;
+}
+
+.signUpButtonOnPage {
+  cursor: default;
+}
+
+.headerAuthAlt {
+  font-size: 13px;
+  font-weight: 500;
+  color: #444;
+  padding: 0 4px;
+  margin-right: 4px;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+
+.headerAuthAlt:hover,
+.headerAuthAlt:focus-visible {
+  color: #1a1a1a;
+}
+
+@media (max-width: 900px) {
+  .nav {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .headerInner {
+    height: 58px;
+  }
+
+  .signUpButton,
+  .signUpButtonOnPage {
+    padding: 0 14px;
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .headerAuthAlt {
+    font-size: 12px;
+    padding: 0 2px;
+    margin-right: 0;
+  }
+}
