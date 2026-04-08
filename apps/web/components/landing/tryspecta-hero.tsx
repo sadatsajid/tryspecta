@@ -3,12 +3,10 @@ import Link from "next/link";
 import { MarketingFooter } from "@/components/landing/marketing-footer";
 import { MarketingHeader } from "@/components/landing/marketing-header";
 import { FEATURED_BRANDS, brandLogoSrc } from "@/lib/featured-brands";
+import model1Image from "@/public/images/model-1.jpg";
+import model2Image from "@/public/images/model-2.jpg";
+import model3Image from "@/public/images/model-3.jpg";
 import styles from "./tryspecta-hero.module.css";
-const CATEGORY_TABS = [
-  "Eye glasses",
-  "Sunglasses",
-  "Designer glassses",
-] as const;
 
 function ArrowUpRightIcon() {
   return (
@@ -38,21 +36,21 @@ const LENS_GLOW_CLASS = {
 const LENS_TYPE_CARDS = [
   {
     label: "PROGRESSIVE'S",
-    src: "/images/model-1.jpg",
+    src: model1Image,
     alt: "Person wearing round wire-frame glasses",
     objectPosition: "48% 22%",
     glow: "blue" as const,
   },
   {
     label: "BLUE LIGHT FILTER",
-    src: "/images/model-2.jpg",
+    src: model2Image,
     alt: "Person wearing dark-rimmed glasses",
     objectPosition: "50% 28%",
     glow: "peach" as const,
   },
   {
     label: "DESIGNR GLASSES",
-    src: "/images/model-3.jpg",
+    src: model3Image,
     alt: "Person wearing round sunglasses-style frames",
     objectPosition: "52% 20%",
     glow: "gold" as const,
@@ -272,24 +270,6 @@ export function TrySpectaHero() {
             <span className={`${styles.dot} ${styles.dotActive}`} />
             <span className={styles.dot} />
             <span className={styles.dot} />
-          </div>
-        </section>
-
-        <section className={styles.categories} aria-label="Browse glasses by category">
-          <h2 className={styles.categoriesHeadline}>
-            Pick your Glasses that fit&apos;s you
-          </h2>
-          <div className={styles.categoryTabs} role="tablist">
-            {CATEGORY_TABS.map((tab, i) => (
-              <button
-                key={tab}
-                role="tab"
-                aria-selected={i === 0}
-                className={`${styles.categoryTab} ${i === 0 ? styles.categoryTabActive : ""}`}
-              >
-                {tab}
-              </button>
-            ))}
           </div>
         </section>
       </main>

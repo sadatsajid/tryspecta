@@ -11,6 +11,10 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   title: "TrySpecta",
   description: "Virtual try-on for modern eyewear ecommerce",
+  icons: {
+    icon: "/brand/favicon.svg",
+    shortcut: "/brand/favicon.svg",
+  },
 };
 
 export default function RootLayout({
