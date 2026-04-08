@@ -1,0 +1,197 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  color: #323330;
+}
+
+.main {
+  flex: 1;
+  padding: clamp(28px, 5vw, 56px) clamp(20px, 4vw, 56px) clamp(64px, 10vw, 100px);
+}
+
+/* ─── Hero ─────────────────────────────────────────────────────── */
+
+.hero {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(32px, 5vw, 64px);
+  align-items: center;
+}
+
+.heroVisual {
+  position: relative;
+  min-height: min(420px, 52vw);
+  border-radius: 24px;
+  background: linear-gradient(145deg, #f3f3f3 0%, #fafafa 45%, #f0f0f0 100%);
+  overflow: visible;
+}
+
+.collageInner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 380px;
+  padding: clamp(20px, 4vw, 40px);
+  isolation: isolate;
+}
+
+.collageImg {
+  position: absolute;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgba(50, 51, 48, 0.12),
+    0 6px 14px rgba(50, 51, 48, 0.08);
+  background: #fff;
+}
+
+.collageImg1 {
+  width: 58%;
+  aspect-ratio: 4 / 3;
+  left: 8%;
+  top: 6%;
+  z-index: 3;
+  transform: rotate(-4deg);
+}
+
+.collageImg2 {
+  width: 52%;
+  aspect-ratio: 4 / 3;
+  right: 4%;
+  top: 28%;
+  z-index: 2;
+  transform: rotate(5deg);
+}
+
+.collageImg3 {
+  width: 38%;
+  aspect-ratio: 1;
+  left: 22%;
+  bottom: 6%;
+  z-index: 4;
+  transform: rotate(-2deg);
+}
+
+.coverImg {
+  object-fit: cover;
+}
+
+.heroCopy {
+  padding: clamp(8px, 2vw, 16px) 0;
+}
+
+.heroTitle {
+  font-size: clamp(32px, 4vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: #1a1a1a;
+}
+
+.heroBody {
+  margin-top: clamp(18px, 2.5vw, 28px);
+  font-size: clamp(14px, 1.15vw, 16px);
+  font-weight: 400;
+  line-height: 1.65;
+  color: #4b5563;
+  max-width: 36rem;
+}
+
+/* ─── Spec story sections (prose) ───────────────────────────────── */
+
+.proseStack {
+  max-width: 720px;
+  margin: clamp(56px, 9vw, 88px) auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(40px, 6vw, 56px);
+}
+
+.proseBlock {
+  scroll-margin-top: 88px;
+}
+
+.proseTitle {
+  font-size: clamp(20px, 2.2vw, 24px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: #1a1a1a;
+}
+
+.proseBody {
+  margin-top: 14px;
+  font-size: clamp(14px, 1.1vw, 16px);
+  font-weight: 400;
+  line-height: 1.7;
+  color: #4b5563;
+}
+
+.proseBody p + p {
+  margin-top: 14px;
+}
+
+.proseList {
+  margin: 14px 0 0;
+  padding-left: 1.35rem;
+  font-size: clamp(14px, 1.1vw, 16px);
+  line-height: 1.65;
+  color: #4b5563;
+  list-style-position: outside;
+  list-style-type: decimal;
+}
+
+.proseList li + li {
+  margin-top: 10px;
+}
+
+.proseList strong {
+  color: #1a1a1a;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+
+  .heroVisual {
+    order: -1;
+    min-height: 340px;
+  }
+
+  .collageInner {
+    min-height: 300px;
+  }
+
+  .collageImg1 {
+    width: 56%;
+  }
+
+  .collageImg2 {
+    width: 50%;
+  }
+
+  .collageImg3 {
+    width: 36%;
+  }
+}
+
+@media (max-width: 480px) {
+  .collageImg1 {
+    width: 62%;
+    left: 4%;
+  }
+
+  .collageImg2 {
+    width: 54%;
+    right: 2%;
+  }
+
+  .collageImg3 {
+    width: 40%;
+  }
+}
