@@ -1,3 +1,4 @@
+import { TrySpectaLogo } from "@/components/brand/tryspecta-logo";
 import Link from "next/link";
 import { MARKETING_NAV_ITEMS } from "./marketing-header";
 import styles from "./marketing-footer.module.css";
@@ -18,9 +19,7 @@ export function MarketingFooter({
   return (
     <footer className={styles.footer}>
       <div className={styles.inner}>
-        <Link href="/" className={styles.brand}>
-          Logo
-        </Link>
+        <TrySpectaLogo size="footer" onDark />
 
         <nav className={styles.nav} aria-label="Footer">
           {MARKETING_NAV_ITEMS.map((item) => {

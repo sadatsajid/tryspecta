@@ -1,0 +1,43 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  line-height: 0;
+  transition: opacity 150ms ease;
+}
+
+.link:hover,
+.link:focus-visible {
+  opacity: 0.72;
+}
+
+/* Inverted mark: avoid heavy fade on dark backgrounds */
+.link:has(.onDark):hover,
+.link:has(.onDark):focus-visible {
+  opacity: 1;
+}
+
+.image {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+}
+
+.headerImage {
+  width: clamp(148px, 14vw, 210px);
+}
+
+.footerImage {
+  width: clamp(132px, 14vw, 188px);
+}
+
+/* Dark stroke + text in SVG → light for footer-on-dark */
+.onDark {
+  filter: brightness(0) invert(1);
+  opacity: 0.92;
+}
+
+.link:hover .onDark,
+.link:focus-visible .onDark {
+  opacity: 1;
+}

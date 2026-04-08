@@ -1,3 +1,4 @@
+import { TrySpectaLogo } from "@/components/brand/tryspecta-logo";
 import Link from "next/link";
 import styles from "./marketing-header.module.css";
 
@@ -92,9 +93,7 @@ export function MarketingHeader({
   return (
     <header className={styles.header}>
       <div className={styles.headerInner}>
-        <Link href="/" className={styles.logo}>
-          Logo
-        </Link>
+        <TrySpectaLogo priority />
 
         <nav className={styles.nav} aria-label="Primary">
           {MARKETING_NAV_ITEMS.map((item) => {

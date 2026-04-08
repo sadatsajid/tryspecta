@@ -486,52 +486,6 @@
   border-radius: 999px;
 }
 
-/* ─── Categories Section ─────────────────────────────────────────── */
-
-.categories {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: clamp(40px, 5vw, 72px) clamp(20px, 4vw, 56px);
-}
-
-.categoriesHeadline {
-  font-size: clamp(28px, 4vw, 50px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  color: #1a1a1a;
-}
-
-.categoryTabs {
-  display: flex;
-  align-items: baseline;
-  gap: clamp(16px, 2.5vw, 32px);
-  margin-top: clamp(16px, 2vw, 24px);
-}
-
-.categoryTab {
-  padding: 0 0 6px;
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  font-size: clamp(14px, 1.1vw, 17px);
-  font-weight: 400;
-  color: #888;
-  cursor: pointer;
-  transition: color 150ms ease;
-}
-
-.categoryTab:hover,
-.categoryTab:focus-visible {
-  color: #1a1a1a;
-}
-
-.categoryTabActive {
-  color: #1a1a1a;
-  font-weight: 500;
-  border-bottom: 2px solid #1a1a1a;
-}
-
 /* ─── Responsive ─────────────────────────────────────────────────── */
 
 @media (max-width: 900px) {
@@ -573,10 +527,5 @@
   .shopButton {
     align-self: stretch;
     justify-content: center;
-  }
-
-  .categoryTabs {
-    flex-wrap: wrap;
-    gap: 12px 20px;
   }
 }
