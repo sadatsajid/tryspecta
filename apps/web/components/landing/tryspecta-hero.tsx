@@ -3,9 +3,6 @@ import Link from "next/link";
 import { MarketingFooter } from "@/components/landing/marketing-footer";
 import { MarketingHeader } from "@/components/landing/marketing-header";
 import { FEATURED_BRANDS, brandLogoSrc } from "@/lib/featured-brands";
-import model1Image from "@/public/images/model-1.jpg";
-import model2Image from "@/public/images/model-2.jpg";
-import model3Image from "@/public/images/model-3.jpg";
 import styles from "./tryspecta-hero.module.css";
 
 function ArrowUpRightIcon() {
@@ -36,21 +33,21 @@ const LENS_GLOW_CLASS = {
 const LENS_TYPE_CARDS = [
   {
     label: "PROGRESSIVE'S",
-    src: model1Image,
+    src: "/images/model-1.jpg",
     alt: "Person wearing round wire-frame glasses",
     objectPosition: "48% 22%",
     glow: "blue" as const,
   },
   {
     label: "BLUE LIGHT FILTER",
-    src: model2Image,
+    src: "/images/model-2.jpg",
     alt: "Person wearing dark-rimmed glasses",
     objectPosition: "50% 28%",
     glow: "peach" as const,
   },
   {
     label: "DESIGNR GLASSES",
-    src: model3Image,
+    src: "/images/model-3.jpg",
     alt: "Person wearing round sunglasses-style frames",
     objectPosition: "52% 20%",
     glow: "gold" as const,
