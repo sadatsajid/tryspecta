@@ -125,9 +125,9 @@ export function TrySpectaHero() {
               glasses, blue-light blocking lenses, or fashion-forward frames, we
               have a curated collection just for you.
             </p>
-            <a href="#" className={styles.shopButton}>
+            <Link href="/products" className={styles.shopButton}>
               Shop now <span aria-hidden="true">→</span>
-            </a>
+            </Link>
           </div>
 
           <div className={styles.heroImageWrap} style={{ position: "relative" }} aria-hidden="true">
@@ -160,9 +160,9 @@ export function TrySpectaHero() {
 
             <div className={styles.lensCardGrid}>
               {LENS_TYPE_CARDS.map((card) => (
-                <a
+                <Link
                   key={card.label}
-                  href="#"
+                  href="/products"
                   className={`${styles.lensCard} ${LENS_GLOW_CLASS[card.glow]}`}
                   aria-label={`Shop frames — ${card.label}`}
                 >
@@ -185,7 +185,7 @@ export function TrySpectaHero() {
                       <ArrowUpRightIcon />
                     </span>
                   </div>
-                </a>
+                </Link>
               ))}
             </div>
           </div>

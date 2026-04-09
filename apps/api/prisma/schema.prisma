@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProductCategory {
+  sunglasses
+  optical
+}
+
+enum CartStatus {
+  active
+  checked_out
+  abandoned
+}
+
+model Product {
+  id          String            @id @default(uuid())
+  slug        String            @unique
+  name        String
+  category    ProductCategory
+  description String            @db.Text
+  priceCents  Int
+  currency    String            @db.VarChar(3)
+  isActive    Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  images      ProductImage[]
+  properties  ProductProperty[]
+  cartItems   CartItem[]
+}
+
+model ProductImage {
+  id        String   @id @default(uuid())
+  productId String
+  url       String
+  alt       String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+}
+
+model ProductProperty {
+  id        String   @id @default(uuid())
+  productId String
+  key       String
+  value     String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+}
+
+model Cart {
+  id        String     @id @default(uuid())
+  guestId   String?
+  userId    String?
+  status    CartStatus @default(active)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  items     CartItem[]
+
+  @@index([guestId, status])
+  @@index([userId, status])
+}
+
+model CartItem {
+  id                      String   @id @default(uuid())
+  cartId                  String
+  productId               String
+  quantity                Int
+  unitPriceCentsSnapshot  Int
+  currencySnapshot        String   @db.VarChar(3)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  cart                    Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product                 Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([cartId, productId])
+  @@index([cartId])
+}
