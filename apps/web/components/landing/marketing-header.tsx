@@ -62,6 +62,7 @@ function UserIcon() {
 
 export const MARKETING_NAV_ITEMS = [
   { label: "Home", href: "/" },
+  { label: "Products", href: "/products" },
   { label: "Glass categories", href: "/glass-categories" },
   { label: "Brands", href: "/brands" },
   { label: "About us", href: "/about" },
@@ -127,13 +128,9 @@ export function MarketingHeader({
           >
             <SearchIcon />
           </button>
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label="Shopping bag"
-          >
+          <Link href="/cart" className={styles.iconButton} aria-label="Shopping bag">
             <BagIcon />
-          </button>
+          </Link>
           {authCTA === "signup" && (
             <span
               className={`${styles.signUpButton} ${styles.signUpButtonOnPage}`}

@@ -2,3 +2,87 @@ export interface HealthResponse {
   ok: true;
   service: 'api' | 'worker' | 'web';
 }
+
+export type ProductCategory = 'sunglasses' | 'optical';
+
+export interface ProductListItem {
+  id: string;
+  slug: string;
+  name: string;
+  category: ProductCategory;
+  description: string;
+  priceCents: number;
+  currency: string;
+  primaryImageUrl: string;
+  primaryImageAlt: string;
+}
+
+export interface ProductProperty {
+  key: string;
+  value: string;
+}
+
+export interface ProductImage {
+  url: string;
+  alt: string;
+  sortOrder: number;
+}
+
+export interface ProductDetail extends ProductListItem {
+  images: ProductImage[];
+  properties: ProductProperty[];
+}
+
+export interface ProductsListResponse {
+  items: ProductListItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface ProductDetailResponse {
+  product: ProductDetail;
+}
+
+export interface CartItem {
+  id: string;
+  productId: string;
+  slug: string;
+  name: string;
+  priceCents: number;
+  currency: string;
+  quantity: number;
+  imageUrl: string;
+  imageAlt: string;
+}
+
+export interface Cart {
+  id: string;
+  items: CartItem[];
+  subtotalCents: number;
+  currency: string;
+  totalItems: number;
+}
+
+export interface CartResponse {
+  cart: Cart;
+}
+
+export interface AddCartItemRequest {
+  productId: string;
+  quantity: number;
+}
+
+export interface UpdateCartItemRequest {
+  quantity: number;
+}
+
+export interface BuyNowRequest {
+  productId: string;
+  quantity: number;
+}
+
+export interface BuyNowResponse {
+  cart: Cart;
+  checkoutUrl: string;
+}

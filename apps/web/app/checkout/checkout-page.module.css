@@ -1,0 +1,44 @@
+.page {
+  width: min(760px, 92vw);
+  margin: 0 auto;
+  padding: 36px 0 56px;
+  display: grid;
+  gap: 16px;
+}
+
+.title {
+  font-size: clamp(28px, 3vw, 40px);
+}
+
+.notice {
+  color: #5d5d5d;
+}
+
+.summary {
+  border: 1px solid #ece7e0;
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.primary,
+.secondary {
+  border-radius: 999px;
+  padding: 10px 16px;
+}
+
+.primary {
+  background: #161616;
+  color: #fff;
+}
+
+.secondary {
+  border: 1px solid #161616;
+}
