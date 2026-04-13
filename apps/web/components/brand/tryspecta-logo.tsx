@@ -17,7 +17,7 @@ const LOGO_DIMENSIONS = {
   },
 } as const;
 
-export type TrySpectaLogoProps = {
+type TrySpectaLogoProps = {
   priority?: boolean;
   size?: keyof typeof LOGO_DIMENSIONS;
   /** Render mark in light colors (for dark backgrounds). */

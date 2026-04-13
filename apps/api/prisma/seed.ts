@@ -10,6 +10,9 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg(pool),
 });
 
+/** Stable id for local `/api/me` testing via `DEV_INTERNAL_ME_USER_ID` (see `.env.example`). */
+const DEV_SEED_USER_ID = '00000000-0000-4000-8000-000000000001';
+
 const products = [
   {
     slug: 'tesla-black',
@@ -118,6 +121,16 @@ const products = [
 ];
 
 async function main(): Promise<void> {
+  await prisma.user.upsert({
+    where: { id: DEV_SEED_USER_ID },
+    update: {},
+    create: {
+      id: DEV_SEED_USER_ID,
+      email: 'dev@tryspecta.local',
+      passwordHash: null,
+    },
+  });
+
   for (const product of products) {
     await prisma.product.upsert({
       where: { slug: product.slug },

@@ -143,7 +143,20 @@ Rules:
 
 ---
 
-## 7. Verification
+## 7. Static Analysis and Entrypoints
+
+This app uses framework-owned entrypoints and file conventions.
+
+Rules:
+
+- Treat `app/**/page.tsx`, `layout.tsx`, `route.ts`, `loading.tsx`, `error.tsx`, and similar App Router files as framework entrypoints when configuring dead-code tooling.
+- Keep server-only modules explicit with `server-only` so tooling and humans can see the boundary.
+- When introducing a new route convention or app-level bootstrap path, update static-analysis configuration instead of suppressing whole directories.
+- Prefer deleting truly unused components, helpers, and feature files instead of hiding them behind broad ignore patterns.
+
+---
+
+## 8. Verification
 
 A frontend task is not done because the page renders once.
 
@@ -159,7 +172,7 @@ Do not claim tests were run if the app does not actually define them.
 
 ---
 
-## 8. Anti-Patterns to Reject
+## 9. Anti-Patterns to Reject
 
 Do not introduce:
 
@@ -173,7 +186,7 @@ Do not introduce:
 
 ---
 
-## 9. Final Rule
+## 10. Final Rule
 
 Choose the solution that is more local, more explicit, and easier to delete later.
 

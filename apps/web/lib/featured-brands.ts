@@ -2,7 +2,7 @@
  * Brand marks for marketing (SVGs in /public/images/brands).
  * Logos sourced from Simple Icons (MIT).
  */
-export type FeaturedBrand = {
+type FeaturedBrand = {
   slug: string;
   name: string;
 };

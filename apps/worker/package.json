@@ -8,10 +8,6 @@
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "dependencies": {
-    "@repo/types": "workspace:^",
-    "@repo/validators": "workspace:^"
-  },
   "devDependencies": {
     "@types/node": "^24.0.0"
   }
