@@ -1,0 +1,37 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+
+  "ignoreBinaries": ["bash", "docker"],
+
+  "workspaces": {
+    "apps/web": {
+      "project": [
+        "app/**/*.{ts,tsx}!",
+        "components/**/*.{ts,tsx}!",
+        "features/**/*.{ts,tsx}!",
+        "lib/**/*.{ts,tsx}!",
+        "next.config.ts",
+        "eslint.config.mjs"
+      ]
+    },
+    "apps/api": {
+      "entry": ["src/main.ts!", "test/**/*.ts"],
+      "project": [
+        "src/**/*.ts!",
+        "test/**/*.ts",
+        "prisma/**/*.ts",
+        "prisma.config.ts",
+        "eslint.config.mjs"
+      ]
+    },
+    "apps/worker": {
+      "project": ["src/**/*.ts!"]
+    },
+    "packages/types": {
+      "project": ["src/**/*.ts!"]
+    },
+    "packages/validators": {
+      "project": ["src/**/*.ts!"]
+    }
+  }
+}
