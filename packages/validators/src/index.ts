@@ -88,3 +88,9 @@ export const BuyNowResponseSchema = z.object({
   cart: CartSchema,
   checkoutUrl: z.string().min(1)
 });
+
+export const MeResponseSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  createdAt: z.string()
+});

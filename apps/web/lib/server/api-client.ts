@@ -10,6 +10,8 @@ function getApiBaseUrl(): string {
 
 interface ApiRequestOptions extends RequestInit {
   includeGuestId?: boolean;
+  /** Bearer token for authenticated API routes (e.g. GET /users/me). */
+  accessToken?: string;
 }
 
 export async function apiRequest(
@@ -25,6 +27,10 @@ export async function apiRequest(
   if (options.includeGuestId) {
     const guestId = await getOrSetGuestId();
     headers.set('x-guest-id', guestId);
+  }
+
+  if (options.accessToken) {
+    headers.set('authorization', `Bearer ${options.accessToken}`);
   }
 
   const response = await fetch(`${getApiBaseUrl()}${path}`, {

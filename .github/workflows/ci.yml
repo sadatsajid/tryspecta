@@ -34,5 +34,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Knip (non-blocking baseline)
+        run: pnpm knip:ci
+        continue-on-error: true
+
       - name: Build
         run: pnpm build

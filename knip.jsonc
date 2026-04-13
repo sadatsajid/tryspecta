@@ -1,0 +1,42 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+
+  // Root scripts shell out to bash and docker, which are environment binaries.
+  "ignoreBinaries": ["bash", "docker"],
+
+  "workspaces": {
+    "apps/web": {
+      // Keep production scans focused on application code while still
+      // including local config files during the default audit run.
+      "project": [
+        "app/**/*.{ts,tsx}!",
+        "components/**/*.{ts,tsx}!",
+        "features/**/*.{ts,tsx}!",
+        "lib/**/*.{ts,tsx}!",
+        "next.config.ts",
+        "eslint.config.mjs"
+      ]
+    },
+    "apps/api": {
+      // Main bootstrap and e2e specs are entrypoints for this workspace.
+      "entry": ["src/main.ts!", "test/**/*.ts"],
+      "project": [
+        "src/**/*.ts!",
+        "test/**/*.ts",
+        "prisma/**/*.ts",
+        "prisma.config.ts",
+        "eslint.config.mjs"
+      ]
+    },
+    "apps/worker": {
+      "project": ["src/**/*.ts!"]
+    },
+    "packages/types": {
+      // Source lives in .ts; generated .js/.d.ts files in src/ should not be audited.
+      "project": ["src/**/*.ts!"]
+    },
+    "packages/validators": {
+      "project": ["src/**/*.ts!"]
+    }
+  }
+}

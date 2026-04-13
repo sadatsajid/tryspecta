@@ -3,7 +3,7 @@ import Link from "next/link";
 import { MARKETING_NAV_ITEMS } from "./marketing-header";
 import styles from "./marketing-footer.module.css";
 
-export type MarketingFooterProps = {
+type MarketingFooterProps = {
   aboutPage?: boolean;
   brandsPage?: boolean;
   glassCategoriesPage?: boolean;

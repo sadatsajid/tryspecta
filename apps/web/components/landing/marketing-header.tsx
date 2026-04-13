@@ -68,9 +68,9 @@ export const MARKETING_NAV_ITEMS = [
   { label: "About us", href: "/about" },
 ] as const;
 
-export type MarketingHeaderAuthCTA = "default" | "signup" | "login";
+type MarketingHeaderAuthCTA = "default" | "signup" | "login";
 
-export type MarketingHeaderProps = {
+type MarketingHeaderProps = {
   /**
    * Which account call-to-action reflects the current page.
    * `signup` — Sign Up is current (not a link).

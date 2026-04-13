@@ -136,7 +136,21 @@ Typical checks:
 
 ---
 
-## 7. Anti-Patterns to Reject
+## 7. Code Health and Static Analysis
+
+Keep repo-level code-health enforcement aligned with the monorepo boundaries in [docs/monorepo-blueprint.md](/Users/asifsadat/Desktop/Sadat/Personal/Projects/tryspecta/docs/monorepo-blueprint.md).
+
+Rules:
+
+- Use `knip` for repo-level dead-code and stale-dependency enforcement.
+- Treat file-based and framework bootstraps as explicit entrypoints in static-analysis config.
+- When adding a new runtime entrypoint, route convention, module bootstrap, or shared package export surface, update the relevant analysis config instead of adding broad ignores.
+- Do not commit generated build output into authored `src/` trees unless there is a strong reason and it is clearly accounted for in tooling.
+- Do not add `dependency-cruiser`-style architecture enforcement unless boundary drift becomes a real recurring problem.
+
+---
+
+## 8. Anti-Patterns to Reject
 
 Do not introduce:
 
@@ -150,7 +164,7 @@ Do not introduce:
 
 ---
 
-## 8. App-Specific Rules
+## 9. App-Specific Rules
 
 Use the local app guidance in addition to this file:
 

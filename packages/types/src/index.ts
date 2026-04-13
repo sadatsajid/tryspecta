@@ -1,3 +1,10 @@
+/**
+ * Used only when `INTERNAL_API_JWT_SECRET` is unset and the runtime is not production.
+ * Next.js (mint) and Nest (verify) must resolve to the same string.
+ */
+export const DEV_INTERNAL_API_JWT_SECRET_FALLBACK: string =
+  'dev-local-only-tryspecta-internal-api-jwt-do-not-use-in-prod';
+
 export interface HealthResponse {
   ok: true;
   service: 'api' | 'worker' | 'web';
@@ -85,4 +92,11 @@ export interface BuyNowRequest {
 export interface BuyNowResponse {
   cart: Cart;
   checkoutUrl: string;
+}
+
+/** Current user profile from `GET /users/me` (authenticated). */
+export interface MeResponse {
+  id: string;
+  email: string;
+  createdAt: string;
 }

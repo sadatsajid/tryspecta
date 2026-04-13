@@ -155,7 +155,20 @@ Rules:
 
 ---
 
-## 7. Verification
+## 7. Static Analysis and Module Surfaces
+
+This app is small enough that dead-code cleanup should stay aggressive and module boundaries should stay obvious.
+
+Rules:
+
+- Treat `src/main.ts`, `app.module.ts`, and intentionally wired Nest modules as explicit entrypoints when configuring repo-level dead-code tooling.
+- Keep module public surfaces narrow so unused providers, DTOs, and services are easier to detect and remove.
+- When introducing a new backend runtime surface such as jobs, integrations, schedulers, or queue processors, update static-analysis configuration intentionally instead of muting whole folders.
+- Prefer deleting stale modules and exports over preserving speculative backend scaffolding.
+
+---
+
+## 8. Verification
 
 A backend task is not done until the relevant checks have passed.
 
@@ -171,7 +184,7 @@ Bug fixes are incomplete unless the broken path is verified.
 
 ---
 
-## 8. Anti-Patterns to Reject
+## 9. Anti-Patterns to Reject
 
 Do not introduce:
 
@@ -187,7 +200,7 @@ Do not introduce:
 
 ---
 
-## 9. Final Rule
+## 10. Final Rule
 
 Choose the design that is easier to test, easier to reason about, and easier to extend safely.
 
