@@ -139,10 +139,6 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
 
               <dl className={styles.details}>
                 <div className={styles.row}>
-                  <dt>User ID</dt>
-                  <dd>{me?.id ?? ''}</dd>
-                </div>
-                <div className={styles.row}>
                   <dt>Email verified</dt>
                   <dd>{me?.emailVerifiedAt ? 'Yes' : 'No'}</dd>
                 </div>
