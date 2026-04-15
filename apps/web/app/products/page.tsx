@@ -34,7 +34,13 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     ? resolvedParams.category[0]
     : resolvedParams.category;
   const category = normalizeCategory(categoryParam);
-  const products = await getProducts({ category, limit: 24, offset: 0 });
+  let products: Awaited<ReturnType<typeof getProducts>> | null = null;
+
+  try {
+    products = await getProducts({ category, limit: 24, offset: 0 });
+  } catch (error) {
+    console.error('[products/page] failed to load catalog', error);
+  }
 
   return (
     <>
@@ -70,7 +76,12 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           </Link>
         </nav>
 
-        {products.items.length === 0 ? (
+        {products === null ? (
+          <p className={styles.empty}>
+            The catalog is still warming up. If you just started `pnpm dev:up`,
+            give the API a second and refresh.
+          </p>
+        ) : products.items.length === 0 ? (
           <p className={styles.empty}>No products found in this category yet.</p>
         ) : (
           <section className={styles.grid}>

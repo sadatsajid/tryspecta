@@ -98,5 +98,80 @@ export interface BuyNowResponse {
 export interface MeResponse {
   id: string;
   email: string;
+  fullName: string | null;
+  gender: UserGender | null;
   createdAt: string;
+  emailVerifiedAt: string | null;
+}
+
+export type UserGender =
+  | 'male'
+  | 'female'
+  | 'non_binary'
+  | 'prefer_not_to_say';
+
+export interface SignupStartRequest {
+  email: string;
+}
+
+export interface SignupStartResponse {
+  challengeId: string;
+  expiresAt: string;
+  devOtp?: string;
+}
+
+export interface SignupVerifyOtpRequest {
+  email: string;
+  otp: string;
+}
+
+export interface SignupVerifyOtpResponse {
+  signupToken: string;
+  expiresAt: string;
+}
+
+export interface SignupCompleteRequest {
+  email: string;
+  signupToken: string;
+  password: string;
+}
+
+export interface SignupCompleteResponse {
+  user: MeResponse;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  user: MeResponse;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ForgotPasswordResponse {
+  sent: true;
+  devResetToken?: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+}
+
+export interface ResetPasswordResponse {
+  reset: true;
+}
+
+export interface UpdateProfileRequest {
+  fullName: string;
+  gender: UserGender | null;
+}
+
+export interface UpdateProfileResponse {
+  user: MeResponse;
 }

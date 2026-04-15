@@ -1,6 +1,10 @@
+import { AuthSessionCTA } from "@/components/auth/auth-session-cta";
 import { TrySpectaLogo } from "@/components/brand/tryspecta-logo";
+import { getMeForCurrentRequest } from "@/features/auth/server/me-api";
+import { getServerAuthSession } from "@/lib/auth";
 import Link from "next/link";
 import styles from "./marketing-header.module.css";
+import type { MeResponse } from "@repo/types";
 
 function SearchIcon() {
   return (
@@ -83,14 +87,28 @@ type MarketingHeaderProps = {
   brandsPage?: boolean;
   /** Highlights the Glass categories nav item as the current page. */
   glassCategoriesPage?: boolean;
+  currentUser?: MeResponse | null;
 };
 
-export function MarketingHeader({
+export async function MarketingHeader({
   authCTA = "default",
   aboutPage = false,
   brandsPage = false,
   glassCategoriesPage = false,
+  currentUser,
 }: MarketingHeaderProps) {
+  const session = await getServerAuthSession();
+  const sessionEmail = session?.user?.email ?? null;
+  let me = currentUser ?? null;
+
+  if (me === null && session?.user?.id) {
+    try {
+      me = await getMeForCurrentRequest();
+    } catch (error) {
+      console.warn('[marketing-header] failed to load current user profile', error);
+    }
+  }
+
   return (
     <header className={styles.header}>
       <div className={styles.headerInner}>
@@ -131,34 +149,43 @@ export function MarketingHeader({
           <Link href="/cart" className={styles.iconButton} aria-label="Shopping bag">
             <BagIcon />
           </Link>
-          {authCTA === "signup" && (
-            <span
-              className={`${styles.signUpButton} ${styles.signUpButtonOnPage}`}
-              aria-current="page"
-            >
-              <UserIcon />
-              Sign Up
-            </span>
-          )}
-          {authCTA === "login" && (
+          {sessionEmail ? (
+            <AuthSessionCTA
+              email={me?.email ?? sessionEmail}
+              fullName={me?.fullName ?? null}
+            />
+          ) : (
             <>
-              <Link href="/signup" className={styles.headerAuthAlt}>
-                Sign up
-              </Link>
-              <span
-                className={`${styles.signUpButton} ${styles.signUpButtonOnPage}`}
-                aria-current="page"
-              >
-                <UserIcon />
-                Log In
-              </span>
+              {authCTA === "signup" && (
+                <span
+                  className={`${styles.signUpButton} ${styles.signUpButtonOnPage}`}
+                  aria-current="page"
+                >
+                  <UserIcon />
+                  Sign Up
+                </span>
+              )}
+              {authCTA === "login" && (
+                <>
+                  <Link href="/signup" className={styles.headerAuthAlt}>
+                    Sign up
+                  </Link>
+                  <span
+                    className={`${styles.signUpButton} ${styles.signUpButtonOnPage}`}
+                    aria-current="page"
+                  >
+                    <UserIcon />
+                    Log In
+                  </span>
+                </>
+              )}
+              {authCTA === "default" && (
+                <Link href="/signup" className={styles.signUpButton}>
+                  <UserIcon />
+                  Sign Up
+                </Link>
+              )}
             </>
-          )}
-          {authCTA === "default" && (
-            <Link href="/signup" className={styles.signUpButton}>
-              <UserIcon />
-              Sign Up
-            </Link>
           )}
         </div>
       </div>

@@ -5,6 +5,36 @@
   gap: 20px;
 }
 
+.notice,
+.noticeError,
+.hint {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.notice {
+  background: #edf5ef;
+  color: #1f5131;
+}
+
+.noticeError {
+  background: #f9ecea;
+  color: #8e2f27;
+}
+
+.hint {
+  background: #f3f0eb;
+  color: #5a5245;
+}
+
+.code {
+  font-family: "SFMono-Regular", ui-monospace, monospace;
+  font-size: 13px;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -43,6 +73,77 @@
   outline: none;
   box-shadow: 0 0 0 2px rgba(26, 26, 26, 0.12);
   background: #f5f4f1;
+}
+
+.otpGroup {
+  width: 100%;
+}
+
+.otpSlots {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.otpSlot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+  border-radius: 12px;
+  background: #f0eeea;
+  color: #1a1a1a;
+  box-shadow: inset 0 0 0 1px rgba(26, 26, 26, 0.08);
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.otpSlotFilled {
+  background: #f5f4f1;
+}
+
+.otpSlotActive {
+  background: #f8f6f2;
+  box-shadow:
+    inset 0 0 0 1px rgba(26, 26, 26, 0.14),
+    0 0 0 2px rgba(26, 26, 26, 0.12);
+  transform: translateY(-1px);
+}
+
+.otpSlotError {
+  box-shadow: inset 0 0 0 1px rgba(142, 47, 39, 0.28);
+}
+
+.otpDigit {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.otpCaret {
+  position: absolute;
+  width: 1px;
+  height: 24px;
+  background: #1a1a1a;
+  animation: otpCaretBlink 1.1s step-end infinite;
+}
+
+@keyframes otpCaretBlink {
+  0%,
+  45%,
+  100% {
+    opacity: 1;
+  }
+
+  46%,
+  90% {
+    opacity: 0;
+  }
 }
 
 .fieldRow {
@@ -96,6 +197,11 @@
   outline-offset: 2px;
 }
 
+.submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
 .footer {
   margin-top: 28px;
   text-align: center;
@@ -131,4 +237,19 @@
 .backLink:hover,
 .backLink:focus-visible {
   color: #1a1a1a;
+}
+
+@media (max-width: 520px) {
+  .otpSlots {
+    gap: 8px;
+  }
+
+  .otpSlot {
+    height: 52px;
+    border-radius: 10px;
+  }
+
+  .otpDigit {
+    font-size: 22px;
+  }
 }

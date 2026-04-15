@@ -17,13 +17,62 @@ enum CartStatus {
   abandoned
 }
 
+enum UserGender {
+  male
+  female
+  non_binary
+  prefer_not_to_say
+}
+
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  carts        Cart[]
+  id                         String                      @id @default(uuid())
+  email                      String                      @unique
+  fullName                   String?
+  gender                     UserGender?
+  passwordHash               String?
+  emailVerifiedAt            DateTime?
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
+  carts                      Cart[]
+  passwordResetChallenges    PasswordResetChallenge[]
+}
+
+model EmailVerificationChallenge {
+  id           String    @id @default(uuid())
+  email        String
+  otpHash      String
+  expiresAt    DateTime
+  verifiedAt   DateTime?
+  consumedAt   DateTime?
+  attemptCount Int       @default(0)
+  lastSentAt   DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+
+  @@index([email, createdAt])
+  @@index([email, expiresAt])
+}
+
+model SignupCompletionToken {
+  id         String    @id @default(uuid())
+  email      String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
+}
+
+model PasswordResetChallenge {
+  id         String   @id @default(uuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model Product {

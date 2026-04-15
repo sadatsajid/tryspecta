@@ -123,11 +123,17 @@ const products = [
 async function main(): Promise<void> {
   await prisma.user.upsert({
     where: { id: DEV_SEED_USER_ID },
-    update: {},
+    update: {
+      fullName: 'Dev User',
+      gender: null,
+    },
     create: {
       id: DEV_SEED_USER_ID,
       email: 'dev@tryspecta.local',
+      fullName: 'Dev User',
+      gender: null,
       passwordHash: null,
+      emailVerifiedAt: null,
     },
   });
 

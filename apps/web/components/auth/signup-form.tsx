@@ -1,29 +1,17 @@
-"use client";
-
-import { useCallback, type FormEvent } from "react";
 import Link from "next/link";
+import { requestSignupOtpAction } from "@/features/auth/server/actions";
 import styles from "./auth-form.module.css";
 
-export function SignupForm() {
-  const onSubmit = useCallback((e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-  }, []);
+interface SignupFormProps {
+  error?: string;
+  initialEmail?: string;
+}
+
+export function SignupForm({ error, initialEmail }: SignupFormProps) {
 
   return (
-    <form className={styles.form} onSubmit={onSubmit} noValidate>
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor="signup-name">
-          Full name
-        </label>
-        <input
-          id="signup-name"
-          name="name"
-          type="text"
-          autoComplete="name"
-          className={styles.input}
-          placeholder="Jane Doe"
-        />
-      </div>
+    <form className={styles.form} action={requestSignupOtpAction} noValidate>
+      {error ? <p className={styles.noticeError}>{error}</p> : null}
       <div className={styles.field}>
         <label className={styles.label} htmlFor="signup-email">
           Email
@@ -35,41 +23,12 @@ export function SignupForm() {
           autoComplete="email"
           className={styles.input}
           placeholder="you@example.com"
+          defaultValue={initialEmail}
           required
-        />
-      </div>
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor="signup-password">
-          Password
-        </label>
-        <input
-          id="signup-password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          className={styles.input}
-          placeholder="••••••••"
-          required
-          minLength={8}
-        />
-      </div>
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor="signup-password-confirm">
-          Confirm password
-        </label>
-        <input
-          id="signup-password-confirm"
-          name="passwordConfirm"
-          type="password"
-          autoComplete="new-password"
-          className={styles.input}
-          placeholder="••••••••"
-          required
-          minLength={8}
         />
       </div>
       <button type="submit" className={styles.submit}>
-        Create account
+        Send verification code
       </button>
       <p className={styles.footer}>
         Already have an account?{" "}
