@@ -89,8 +89,97 @@ export const BuyNowResponseSchema = z.object({
   checkoutUrl: z.string().min(1)
 });
 
+export const UserGenderSchema = z.enum([
+  'male',
+  'female',
+  'non_binary',
+  'prefer_not_to_say'
+]);
+
+export const FullNameSchema = z
+  .string()
+  .trim()
+  .min(2, 'Full name must be at least 2 characters long')
+  .max(80, 'Full name must be 80 characters or fewer');
+
 export const MeResponseSchema = z.object({
   id: z.uuid(),
   email: z.email(),
-  createdAt: z.string()
+  fullName: z.string().min(1).nullable(),
+  gender: UserGenderSchema.nullable(),
+  createdAt: z.string(),
+  emailVerifiedAt: z.string().nullable()
+});
+
+export const AuthEmailSchema = z.email().transform((value) => value.trim().toLowerCase());
+
+export const PasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters long')
+  .max(72, 'Password must be 72 characters or fewer');
+
+export const SignupStartRequestSchema = z.object({
+  email: AuthEmailSchema
+});
+
+export const SignupStartResponseSchema = z.object({
+  challengeId: z.uuid(),
+  expiresAt: z.string(),
+  devOtp: z.string().length(6).optional()
+});
+
+export const SignupVerifyOtpRequestSchema = z.object({
+  email: AuthEmailSchema,
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be 6 digits')
+});
+
+export const SignupVerifyOtpResponseSchema = z.object({
+  signupToken: z.string().min(1),
+  expiresAt: z.string()
+});
+
+export const SignupCompleteRequestSchema = z.object({
+  email: AuthEmailSchema,
+  signupToken: z.string().min(1),
+  password: PasswordSchema
+});
+
+export const SignupCompleteResponseSchema = z.object({
+  user: MeResponseSchema
+});
+
+export const LoginRequestSchema = z.object({
+  email: AuthEmailSchema,
+  password: PasswordSchema
+});
+
+export const LoginResponseSchema = z.object({
+  user: MeResponseSchema
+});
+
+export const ForgotPasswordRequestSchema = z.object({
+  email: AuthEmailSchema
+});
+
+export const ForgotPasswordResponseSchema = z.object({
+  sent: z.literal(true),
+  devResetToken: z.string().min(1).optional()
+});
+
+export const ResetPasswordRequestSchema = z.object({
+  token: z.string().min(1),
+  password: PasswordSchema
+});
+
+export const ResetPasswordResponseSchema = z.object({
+  reset: z.literal(true)
+});
+
+export const UpdateProfileRequestSchema = z.object({
+  fullName: FullNameSchema,
+  gender: UserGenderSchema.nullable()
+});
+
+export const UpdateProfileResponseSchema = z.object({
+  user: MeResponseSchema
 });

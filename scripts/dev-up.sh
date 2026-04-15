@@ -25,6 +25,18 @@ if [[ "${RESET_DB:-0}" == "1" ]]; then
   fi
 fi
 
+if [[ -z "${NEXTAUTH_SECRET:-}" ]]; then
+  echo "[dev-up] NEXTAUTH_SECRET is required for Auth.js session encryption."
+  echo "[dev-up] Add NEXTAUTH_SECRET to .env before running pnpm dev:up."
+  exit 1
+fi
+
+if [[ "${NEXTAUTH_SECRET}" == "replace-with-a-long-random-secret" ]]; then
+  echo "[dev-up] NEXTAUTH_SECRET is still using the placeholder value from .env.example."
+  echo "[dev-up] Replace it with a real stable secret before running pnpm dev:up."
+  exit 1
+fi
+
 if command -v docker >/dev/null 2>&1; then
   echo "[dev-up] Starting Postgres and Redis with docker compose..."
   docker compose up -d
