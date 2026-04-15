@@ -7,16 +7,20 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
+    "verify:env": "node ./scripts/verify-env.mjs",
+    "verify": "pnpm verify:env && pnpm lint && pnpm typecheck && pnpm build",
     "knip": "knip",
     "knip:production": "knip --production",
     "knip:ci": "knip --production --exclude binaries --reporter compact",
     "format": "prettier --check .",
     "format:write": "prettier --write .",
-    "dev:up": "bash ./scripts/dev-up.sh"
+    "dev:up": "bash ./scripts/dev-up.sh",
+    "prepare": "lefthook install"
   },
   "devDependencies": {
     "@types/node": "^25.5.2",
     "knip": "^6.4.1",
+    "lefthook": "^2.1.5",
     "prettier": "^3.8.1",
     "tsx": "^4.21.0",
     "turbo": "^2.9.5",

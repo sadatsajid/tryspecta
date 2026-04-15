@@ -135,6 +135,8 @@ These packages establish the intended pattern for sharing contracts across runti
 pnpm install
 ```
 
+`pnpm install` also installs the repo Git hooks via `lefthook`.
+
 ### Start Everything
 
 ```bash
@@ -169,6 +171,8 @@ From the repo root:
 
 ```bash
 pnpm dev
+pnpm verify:env
+pnpm verify
 pnpm build
 pnpm lint
 pnpm typecheck
@@ -203,7 +207,15 @@ pnpm --filter @repo/worker typecheck
 - Postgres 16 on port `5432`
 - Redis 7 on port `6379`
 
-An `.env.example` file exists but is currently empty, so environment setup is still a gap in the repository. At the moment, the only environment variable referenced directly in code is `PORT` for the API.
+Copy [.env.example](/Users/asifsadat/Desktop/Sadat/Personal/Projects/tryspecta/.env.example) to `.env` before running the full local verification flow.
+
+Important env notes:
+
+- `NEXTAUTH_SECRET` is required when NextAuth/Auth.js routes are present in `apps/web`
+- `INTERNAL_API_JWT_SECRET` is recommended so web and api do not rely on the shared dev fallback
+- `API_BASE_URL` defaults to `http://localhost:3001` when unset
+- `DEV_INTERNAL_ME_USER_ID` enables local `/api/me` testing against the seeded user
+- `DATABASE_URL` defaults to the local Docker Postgres connection during development
 
 ## Design Direction
 
@@ -233,10 +245,15 @@ That roadmap is aspirational for now. The current implementation is best underst
 For routine checks, run:
 
 ```bash
+pnpm verify:env
+pnpm verify
 pnpm lint
 pnpm typecheck
 pnpm build
 ```
+
+The repo also installs a hard-blocking `pre-push` hook through `lefthook` that runs `pnpm verify`.
+This is intentionally the same validation surface as CI so broken pushes are caught locally first.
 
 For API-specific verification:
 
