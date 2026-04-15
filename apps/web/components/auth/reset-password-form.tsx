@@ -1,16 +1,30 @@
-"use client";
-
-import { useCallback, type FormEvent } from "react";
 import Link from "next/link";
+import { resetPasswordAction } from "@/features/auth/server/actions";
 import styles from "./auth-form.module.css";
 
-export function ResetPasswordForm() {
-  const onSubmit = useCallback((e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-  }, []);
+interface ResetPasswordFormProps {
+  email?: string;
+  token?: string;
+  error?: string;
+}
+
+export function ResetPasswordForm({
+  email,
+  token,
+  error,
+}: ResetPasswordFormProps) {
+  const isDisabled = !token;
 
   return (
-    <form className={styles.form} onSubmit={onSubmit} noValidate>
+    <form className={styles.form} action={resetPasswordAction} noValidate>
+      {error ? <p className={styles.noticeError}>{error}</p> : null}
+      {!token ? (
+        <p className={styles.noticeError}>
+          This reset link is missing or invalid. Request a new one to continue.
+        </p>
+      ) : null}
+      <input type="hidden" name="email" value={email ?? ""} />
+      <input type="hidden" name="token" value={token ?? ""} />
       <div className={styles.field}>
         <label className={styles.label} htmlFor="reset-password">
           New password
@@ -24,6 +38,7 @@ export function ResetPasswordForm() {
           placeholder="••••••••"
           required
           minLength={8}
+          disabled={isDisabled}
         />
       </div>
       <div className={styles.field}>
@@ -39,9 +54,10 @@ export function ResetPasswordForm() {
           placeholder="••••••••"
           required
           minLength={8}
+          disabled={isDisabled}
         />
       </div>
-      <button type="submit" className={styles.submit}>
+      <button type="submit" className={styles.submit} disabled={isDisabled}>
         Reset password
       </button>
       <Link href="/login" className={styles.backLink}>

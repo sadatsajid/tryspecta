@@ -1,16 +1,30 @@
-"use client";
-
-import { useCallback, type FormEvent } from "react";
 import Link from "next/link";
+import { requestPasswordResetAction } from "@/features/auth/server/actions";
 import styles from "./auth-form.module.css";
 
-export function ForgotPasswordForm() {
-  const onSubmit = useCallback((e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-  }, []);
+interface ForgotPasswordFormProps {
+  error?: string;
+  info?: string;
+  initialEmail?: string;
+  resetTokenHint?: string;
+}
+
+export function ForgotPasswordForm({
+  error,
+  info,
+  initialEmail,
+  resetTokenHint,
+}: ForgotPasswordFormProps) {
 
   return (
-    <form className={styles.form} onSubmit={onSubmit} noValidate>
+    <form className={styles.form} action={requestPasswordResetAction} noValidate>
+      {info ? <p className={styles.notice}>{info}</p> : null}
+      {error ? <p className={styles.noticeError}>{error}</p> : null}
+      {resetTokenHint ? (
+        <p className={styles.hint}>
+          Dev reset token: <span className={styles.code}>{resetTokenHint}</span>
+        </p>
+      ) : null}
       <div className={styles.field}>
         <label className={styles.label} htmlFor="forgot-email">
           Email
@@ -22,6 +36,7 @@ export function ForgotPasswordForm() {
           autoComplete="email"
           className={styles.input}
           placeholder="you@example.com"
+          defaultValue={initialEmail}
           required
         />
       </div>
