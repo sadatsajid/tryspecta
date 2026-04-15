@@ -1,39 +1,13 @@
 import 'server-only';
 
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import type { NextAuthOptions } from 'next-auth';
 import { getServerSession } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { LoginRequestSchema } from '@repo/validators';
 import { loginWithCredentials } from '@/features/auth/server/auth-api';
 
-function readEnvValueFromFile(name: string): string | undefined {
-  const candidatePaths = [
-    resolve(process.cwd(), '.env'),
-    resolve(process.cwd(), '../../.env'),
-  ];
-
-  for (const envPath of candidatePaths) {
-    if (!existsSync(envPath)) {
-      continue;
-    }
-
-    const envFile = readFileSync(envPath, 'utf8');
-    const match = envFile.match(new RegExp(`^${name}=(.*)$`, 'm'));
-    const value = match?.[1]?.trim();
-    if (value) {
-      return value.replace(/^['"]|['"]$/g, '');
-    }
-  }
-
-  return undefined;
-}
-
 function getNextAuthSecret(): string {
-  const secret =
-    process.env.NEXTAUTH_SECRET?.trim() ??
-    readEnvValueFromFile('NEXTAUTH_SECRET');
+  const secret = process.env.NEXTAUTH_SECRET?.trim();
   if (!secret) {
     throw new Error(
       '[auth] NEXTAUTH_SECRET is required. Add a stable secret to .env before starting the web app.',

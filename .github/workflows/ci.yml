@@ -9,6 +9,9 @@ on:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    env:
+      NEXTAUTH_SECRET: ci-build-only-secret
+      NEXTAUTH_URL: http://localhost:3000
 
     steps:
       - name: Checkout
