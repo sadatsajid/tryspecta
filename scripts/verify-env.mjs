@@ -15,6 +15,8 @@ const envFiles = [
   'apps/api/.env',
   'apps/api/.env.local',
 ];
+const rootEnvFiles = ['.env', '.env.local'];
+const webEnvFiles = ['apps/web/.env', 'apps/web/.env.local'];
 
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) {
@@ -54,14 +56,14 @@ function loadEnvFile(filePath) {
   return values;
 }
 
-function readEnv() {
+function readEnv(relativePaths) {
   const merged = {};
 
-  for (const relativePath of envFiles) {
+  for (const relativePath of relativePaths) {
     Object.assign(merged, loadEnvFile(path.join(rootDir, relativePath)));
   }
 
-  return { ...merged, ...process.env };
+  return merged;
 }
 
 function fileExists(relativePath) {
@@ -120,7 +122,11 @@ function codebaseMentions(patterns) {
   return false;
 }
 
-const env = readEnv();
+const allFileEnv = readEnv(envFiles);
+const rootFileEnv = readEnv(rootEnvFiles);
+const webFileEnv = readEnv(webEnvFiles);
+const env = { ...allFileEnv, ...process.env };
+const webRuntimeEnv = { ...webFileEnv, ...process.env };
 const missing = [];
 const warnings = [];
 
@@ -128,29 +134,42 @@ const usesNextAuth =
   fileExists('apps/web/app/api/auth/[...nextauth]/route.ts') ||
   codebaseMentions(['NEXTAUTH_SECRET', 'AUTH_SECRET', 'next-auth', 'NextAuth']);
 
-if (usesNextAuth && !(env.NEXTAUTH_SECRET || env.AUTH_SECRET)) {
+const hasWebAuthSecret = Boolean(
+  webRuntimeEnv.NEXTAUTH_SECRET || webRuntimeEnv.AUTH_SECRET,
+);
+const hasRootOnlyAuthSecret = Boolean(
+  !hasWebAuthSecret && (rootFileEnv.NEXTAUTH_SECRET || rootFileEnv.AUTH_SECRET),
+);
+
+if (usesNextAuth && !hasWebAuthSecret) {
+  const reason = hasRootOnlyAuthSecret
+    ? 'NextAuth/Auth.js is wired in the web app, but the secret is only in root `.env`. `next build` for `apps/web` does not automatically read root `.env`.'
+    : 'NextAuth/Auth.js is wired in the web app, so production `next build` will fail without a stable auth secret visible to `apps/web`.';
+
   missing.push({
     keys: ['NEXTAUTH_SECRET', 'AUTH_SECRET'],
-    reason:
-      'NextAuth/Auth.js is wired in the web app, so production `next build` will fail without a stable auth secret.',
+    reason,
   });
 }
 
-if (!env.API_BASE_URL) {
+if (!webRuntimeEnv.API_BASE_URL) {
   warnings.push(
-    'API_BASE_URL is unset; server-side web requests will default to http://localhost:3001.',
+    'API_BASE_URL is unset in `apps/web` runtime scope; server-side web requests will default to http://localhost:3001.',
   );
 }
 
-if (!env.INTERNAL_API_JWT_SECRET) {
+if (!webRuntimeEnv.INTERNAL_API_JWT_SECRET) {
   warnings.push(
-    'INTERNAL_API_JWT_SECRET is unset; web and api will rely on the shared dev fallback instead of an explicit secret.',
+    'INTERNAL_API_JWT_SECRET is unset in `apps/web` runtime scope; web and api will rely on the shared dev fallback instead of an explicit secret.',
   );
 }
 
-if (fileExists('apps/web/app/api/me/route.ts') && !env.DEV_INTERNAL_ME_USER_ID) {
+if (
+  fileExists('apps/web/app/api/me/route.ts') &&
+  !webRuntimeEnv.DEV_INTERNAL_ME_USER_ID
+) {
   warnings.push(
-    'DEV_INTERNAL_ME_USER_ID is unset; `/api/me` will return 401 locally unless a real session flow is wired.',
+    'DEV_INTERNAL_ME_USER_ID is unset in `apps/web` runtime scope; `/api/me` will return 401 locally unless a real session flow is wired.',
   );
 }
 
@@ -175,6 +194,9 @@ if (missing.length > 0) {
   }
   console.error('');
   console.error('Start from `.env.example` and fill in the required values before pushing.');
+  console.error(
+    'For web auth, set the secret in `apps/web/.env.local` (or export it in your shell) so `next build` can read it.',
+  );
   process.exit(1);
 }
 

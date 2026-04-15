@@ -212,6 +212,7 @@ Copy [.env.example](/Users/asifsadat/Desktop/Sadat/Personal/Projects/tryspecta/.
 Important env notes:
 
 - `NEXTAUTH_SECRET` is required when NextAuth/Auth.js routes are present in `apps/web`
+- for `next build` in `apps/web`, set `NEXTAUTH_SECRET` in `apps/web/.env.local` (or export it in the shell); root `.env` is not auto-read by Next
 - `INTERNAL_API_JWT_SECRET` is recommended so web and api do not rely on the shared dev fallback
 - `API_BASE_URL` defaults to `http://localhost:3001` when unset
 - `DEV_INTERNAL_ME_USER_ID` enables local `/api/me` testing against the seeded user
