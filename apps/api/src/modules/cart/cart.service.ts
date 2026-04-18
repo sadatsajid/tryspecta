@@ -43,7 +43,9 @@ export class CartService {
         },
       },
       update: {
-        quantity,
+        quantity: {
+          increment: quantity,
+        },
         unitPriceCentsSnapshot: product.priceCents,
         currencySnapshot: product.currency,
       },
@@ -57,6 +59,130 @@ export class CartService {
     });
 
     return this.getCart(guestId);
+  }
+
+  async resolveCartForCheckout(
+    guestId: string,
+    userId: string,
+  ): Promise<CartWithItems | null> {
+    if (!userId) {
+      throw new BadRequestException('User identity is required');
+    }
+
+    const guestCart = guestId
+      ? await this.findActiveCart({
+          guestId,
+          include: cartInclude,
+        })
+      : null;
+    const userCart = await this.findActiveCart({
+      userId,
+      include: cartInclude,
+    });
+
+    if (!guestCart && !userCart) {
+      return null;
+    }
+
+    if (!guestCart && userCart) {
+      if (!userCart.guestId && guestId) {
+        await this.prisma.cart.update({
+          where: { id: userCart.id },
+          data: { guestId },
+        });
+
+        return this.findActiveCart({
+          userId,
+          include: cartInclude,
+        });
+      }
+
+      return userCart;
+    }
+
+    if (guestCart && !userCart) {
+      await this.prisma.cart.update({
+        where: { id: guestCart.id },
+        data: { userId, guestId },
+      });
+
+      return this.findActiveCart({
+        userId,
+        include: cartInclude,
+      });
+    }
+
+    if (!guestCart || !userCart) {
+      return null;
+    }
+
+    if (guestCart.id === userCart.id) {
+      if (!userCart.guestId && guestId) {
+        await this.prisma.cart.update({
+          where: { id: userCart.id },
+          data: { guestId },
+        });
+
+        return this.findActiveCart({
+          userId,
+          include: cartInclude,
+        });
+      }
+
+      return userCart;
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of guestCart.items) {
+        await tx.cartItem.upsert({
+          where: {
+            cartId_productId: {
+              cartId: userCart.id,
+              productId: item.productId,
+            },
+          },
+          update: {
+            quantity: {
+              increment: item.quantity,
+            },
+            unitPriceCentsSnapshot: item.unitPriceCentsSnapshot,
+            currencySnapshot: item.currencySnapshot,
+          },
+          create: {
+            cartId: userCart.id,
+            productId: item.productId,
+            quantity: item.quantity,
+            unitPriceCentsSnapshot: item.unitPriceCentsSnapshot,
+            currencySnapshot: item.currencySnapshot,
+          },
+        });
+      }
+
+      await tx.cart.update({
+        where: { id: userCart.id },
+        data: { guestId },
+      });
+
+      await tx.cart.update({
+        where: { id: guestCart.id },
+        data: {
+          status: CartStatus.abandoned,
+          userId,
+        },
+      });
+    });
+
+    return this.findActiveCart({
+      userId,
+      include: cartInclude,
+    });
+  }
+
+  async markCartCheckedOut(cartId: string): Promise<void> {
+    await this.prisma.cart.update({
+      where: { id: cartId },
+      data: { status: CartStatus.checked_out },
+    });
   }
 
   async updateItem(
@@ -110,6 +236,30 @@ export class CartService {
     };
   }
 
+  private findActiveCart<TInclude extends Prisma.CartInclude | undefined>({
+    guestId,
+    userId,
+    include,
+  }: {
+    guestId?: string;
+    userId?: string;
+    include?: TInclude;
+  }): Promise<Prisma.CartGetPayload<{
+    include: TInclude;
+  }> | null> {
+    return this.prisma.cart.findFirst({
+      where: {
+        ...(guestId ? { guestId } : {}),
+        ...(userId ? { userId } : {}),
+        status: CartStatus.active,
+      },
+      orderBy: { createdAt: 'desc' },
+      include,
+    }) as Promise<Prisma.CartGetPayload<{
+      include: TInclude;
+    }> | null>;
+  }
+
   private async findOrCreateActiveGuestCart(
     guestId: string,
   ): Promise<CartWithItems> {
@@ -117,12 +267,8 @@ export class CartService {
       throw new BadRequestException('Guest identity is required');
     }
 
-    const existing = await this.prisma.cart.findFirst({
-      where: {
-        guestId,
-        status: CartStatus.active,
-      },
-      orderBy: { createdAt: 'desc' },
+    const existing = await this.findActiveCart({
+      guestId,
       include: cartInclude,
     });
 

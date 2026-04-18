@@ -94,6 +94,108 @@ export interface BuyNowResponse {
   checkoutUrl: string;
 }
 
+export type CheckoutMode = 'cart' | 'buy_now';
+
+export interface CheckoutShippingOption {
+  id: string;
+  label: string;
+  description: string;
+  amountCents: number;
+  currency: string;
+  estimatedDelivery: string;
+}
+
+export interface CheckoutPreview {
+  mode: CheckoutMode;
+  items: CartItem[];
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  currency: string;
+  promoCode: string | null;
+  shippingOptions: CheckoutShippingOption[];
+  taxStatus: 'calculated_at_checkout';
+}
+
+export interface CheckoutPreviewResponse {
+  checkout: CheckoutPreview;
+}
+
+export interface CheckoutPreviewFromCartRequest {
+  promoCode?: string;
+}
+
+export interface CheckoutPreviewBuyNowRequest {
+  productId: string;
+  quantity: number;
+  promoCode?: string;
+}
+
+export interface CreateCheckoutSessionFromCartRequest {
+  promoCode?: string;
+}
+
+export interface CreateCheckoutSessionBuyNowRequest {
+  productId: string;
+  quantity: number;
+  promoCode?: string;
+}
+
+export interface CreateCheckoutSessionResponse {
+  checkoutUrl: string;
+}
+
+export interface OrderShippingAddress {
+  name: string | null;
+  line1: string | null;
+  line2: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  country: string | null;
+}
+
+export interface OrderItemSummary {
+  id: string;
+  productId: string;
+  slug: string;
+  name: string;
+  unitPriceCents: number;
+  currency: string;
+  quantity: number;
+  imageUrl: string;
+  imageAlt: string;
+}
+
+export interface OrderSummary {
+  id: string;
+  status: 'paid';
+  email: string;
+  currency: string;
+  subtotalCents: number;
+  discountCents: number;
+  shippingCents: number;
+  taxCents: number;
+  totalCents: number;
+  shippingOptionLabel: string | null;
+  shippingAddress: OrderShippingAddress | null;
+  placedAt: string;
+  items: OrderItemSummary[];
+}
+
+export interface OrdersListResponse {
+  items: OrderSummary[];
+}
+
+export interface OrderDetailResponse {
+  order: OrderSummary;
+}
+
+export interface OrderByCheckoutSessionResponse {
+  status: 'processing' | 'ready';
+  order: OrderSummary | null;
+}
+
 /** Current user profile from `GET /users/me` (authenticated). */
 export interface MeResponse {
   id: string;

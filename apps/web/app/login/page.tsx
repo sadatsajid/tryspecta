@@ -33,14 +33,14 @@ function getStatusMessage(status: string | undefined): string | undefined {
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const resolvedParams = searchParams ? await searchParams : {};
+  const callbackUrl = getSearchParam(resolvedParams.callbackUrl);
   const session = await getCurrentSession();
   if (session?.user?.id) {
-    redirect("/");
+    redirect(callbackUrl ?? "/");
   }
 
-  const resolvedParams = searchParams ? await searchParams : {};
   const initialEmail = getSearchParam(resolvedParams.email);
-  const callbackUrl = getSearchParam(resolvedParams.callbackUrl);
   const status = getSearchParam(resolvedParams.status);
 
   return (

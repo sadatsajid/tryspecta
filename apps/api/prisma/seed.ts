@@ -173,6 +173,40 @@ async function main(): Promise<void> {
       },
     });
   }
+
+  await prisma.promoCode.upsert({
+    where: { code: 'WELCOME10' },
+    update: {
+      type: 'percentage',
+      percentageOff: 10,
+      amountOffCents: null,
+      isActive: true,
+    },
+    create: {
+      code: 'WELCOME10',
+      type: 'percentage',
+      percentageOff: 10,
+      amountOffCents: null,
+      isActive: true,
+    },
+  });
+
+  await prisma.promoCode.upsert({
+    where: { code: 'TRYON15' },
+    update: {
+      type: 'fixed_amount',
+      percentageOff: null,
+      amountOffCents: 1500,
+      isActive: true,
+    },
+    create: {
+      code: 'TRYON15',
+      type: 'fixed_amount',
+      percentageOff: null,
+      amountOffCents: 1500,
+      isActive: true,
+    },
+  });
 }
 
 main()

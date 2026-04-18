@@ -1,0 +1,89 @@
+.page {
+  min-height: 100vh;
+  padding: 5rem 1.5rem 4rem;
+  background:
+    radial-gradient(circle at top, rgba(255, 219, 203, 0.3), transparent 38%),
+    #fcf9f6;
+  color: #323330;
+}
+
+.title {
+  max-width: 64rem;
+  margin: 0 auto 1.5rem;
+  font-size: clamp(2.4rem, 5vw, 3.4rem);
+  letter-spacing: -0.03em;
+}
+
+.card {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2rem;
+  border-radius: 32px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 24px 48px rgba(50, 51, 48, 0.06);
+}
+
+.kicker {
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #7d5643;
+}
+
+.heading {
+  margin: 0;
+  font-size: 1.8rem;
+}
+
+.body {
+  margin: 1rem 0 0;
+  color: rgba(50, 51, 48, 0.78);
+  line-height: 1.7;
+}
+
+.summary {
+  margin-top: 1.75rem;
+  padding: 1rem 1.2rem;
+  border-radius: 20px;
+  background: #f4efe9;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.row + .row {
+  margin-top: 0.8rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin-top: 1.75rem;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0 1.35rem;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.primary {
+  background: linear-gradient(135deg, #605f5f, #545353);
+  color: #fff;
+}
+
+.secondary {
+  background: rgba(255, 255, 255, 0.82);
+  color: #323330;
+  box-shadow: inset 0 0 0 1px rgba(50, 51, 48, 0.12);
+}
