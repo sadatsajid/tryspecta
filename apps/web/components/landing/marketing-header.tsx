@@ -1,10 +1,12 @@
 import { AuthSessionCTA } from "@/components/auth/auth-session-cta";
 import { TrySpectaLogo } from "@/components/brand/tryspecta-logo";
 import { getMeForCurrentRequest } from "@/features/auth/server/me-api";
+import { getCartIfPresent } from "@/features/cart/server/cart-api";
 import { getServerAuthSession } from "@/lib/auth";
+import { CartPopoverButton } from "./cart-popover-button";
 import Link from "next/link";
 import styles from "./marketing-header.module.css";
-import type { MeResponse } from "@repo/types";
+import type { CartItem, MeResponse } from "@repo/types";
 
 function SearchIcon() {
   return (
@@ -21,26 +23,6 @@ function SearchIcon() {
     >
       <circle cx="11" cy="11" r="8" />
       <line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  );
-}
-
-function BagIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
-      <line x1="3" y1="6" x2="21" y2="6" />
-      <path d="M16 10a4 4 0 01-8 0" />
     </svg>
   );
 }
@@ -87,6 +69,7 @@ type MarketingHeaderProps = {
   brandsPage?: boolean;
   /** Highlights the Glass categories nav item as the current page. */
   glassCategoriesPage?: boolean;
+  hideCartButton?: boolean;
   currentUser?: MeResponse | null;
 };
 
@@ -95,11 +78,14 @@ export async function MarketingHeader({
   aboutPage = false,
   brandsPage = false,
   glassCategoriesPage = false,
+  hideCartButton = false,
   currentUser,
 }: MarketingHeaderProps) {
   const session = await getServerAuthSession();
   const sessionEmail = session?.user?.email ?? null;
   let me = currentUser ?? null;
+  let cartCount = 0;
+  let cartItems: CartItem[] = [];
 
   if (me === null && session?.user?.id) {
     try {
@@ -107,6 +93,14 @@ export async function MarketingHeader({
     } catch (error) {
       console.warn('[marketing-header] failed to load current user profile', error);
     }
+  }
+
+  try {
+    const cart = await getCartIfPresent();
+    cartCount = cart?.cart.totalItems ?? 0;
+    cartItems = cart?.cart.items ?? [];
+  } catch (error) {
+    console.warn('[marketing-header] failed to load cart count', error);
   }
 
   return (
@@ -146,9 +140,9 @@ export async function MarketingHeader({
           >
             <SearchIcon />
           </button>
-          <Link href="/cart" className={styles.iconButton} aria-label="Shopping bag">
-            <BagIcon />
-          </Link>
+          {hideCartButton ? null : (
+            <CartPopoverButton items={cartItems} totalItems={cartCount} />
+          )}
           {sessionEmail ? (
             <AuthSessionCTA
               email={me?.email ?? sessionEmail}

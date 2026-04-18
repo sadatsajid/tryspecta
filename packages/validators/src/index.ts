@@ -89,6 +89,108 @@ export const BuyNowResponseSchema = z.object({
   checkoutUrl: z.string().min(1)
 });
 
+export const CheckoutModeSchema = z.enum(['cart', 'buy_now']);
+
+export const CheckoutShippingOptionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  description: z.string().min(1),
+  amountCents: z.int().min(0),
+  currency: z.string().length(3),
+  estimatedDelivery: z.string().min(1)
+});
+
+export const CheckoutPreviewSchema = z.object({
+  mode: CheckoutModeSchema,
+  items: z.array(CartItemSchema),
+  subtotalCents: z.int().min(0),
+  discountCents: z.int().min(0),
+  totalCents: z.int().min(0),
+  currency: z.string().length(3),
+  promoCode: z.string().min(1).nullable(),
+  shippingOptions: z.array(CheckoutShippingOptionSchema),
+  taxStatus: z.literal('calculated_at_checkout')
+});
+
+export const CheckoutPreviewResponseSchema = z.object({
+  checkout: CheckoutPreviewSchema
+});
+
+export const CheckoutPreviewFromCartRequestSchema = z.object({
+  promoCode: z.string().trim().min(1).max(32).optional()
+});
+
+export const CheckoutPreviewBuyNowRequestSchema = z.object({
+  productId: z.uuid(),
+  quantity: z.int().min(1).max(99),
+  promoCode: z.string().trim().min(1).max(32).optional()
+});
+
+export const CreateCheckoutSessionFromCartRequestSchema = z.object({
+  promoCode: z.string().trim().min(1).max(32).optional()
+});
+
+export const CreateCheckoutSessionBuyNowRequestSchema = z.object({
+  productId: z.uuid(),
+  quantity: z.int().min(1).max(99),
+  promoCode: z.string().trim().min(1).max(32).optional()
+});
+
+export const CreateCheckoutSessionResponseSchema = z.object({
+  checkoutUrl: z.string().url()
+});
+
+export const OrderShippingAddressSchema = z.object({
+  name: z.string().min(1).nullable(),
+  line1: z.string().min(1).nullable(),
+  line2: z.string().min(1).nullable(),
+  city: z.string().min(1).nullable(),
+  state: z.string().min(1).nullable(),
+  postalCode: z.string().min(1).nullable(),
+  country: z.string().length(2).nullable()
+});
+
+export const OrderItemSummarySchema = z.object({
+  id: z.uuid(),
+  productId: z.uuid(),
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  unitPriceCents: z.int().min(0),
+  currency: z.string().length(3),
+  quantity: z.int().min(1),
+  imageUrl: z.url(),
+  imageAlt: z.string()
+});
+
+export const OrderSummarySchema = z.object({
+  id: z.uuid(),
+  status: z.literal('paid'),
+  email: z.email(),
+  currency: z.string().length(3),
+  subtotalCents: z.int().min(0),
+  discountCents: z.int().min(0),
+  shippingCents: z.int().min(0),
+  taxCents: z.int().min(0),
+  totalCents: z.int().min(0),
+  shippingOptionLabel: z.string().min(1).nullable(),
+  shippingAddress: OrderShippingAddressSchema.nullable(),
+  placedAt: z.string(),
+  items: z.array(OrderItemSummarySchema)
+});
+
+export const OrdersListResponseSchema = z.object({
+  items: z.array(OrderSummarySchema)
+});
+
+export const OrderDetailResponseSchema = z.object({
+  order: OrderSummarySchema
+});
+
+export const OrderByCheckoutSessionResponseSchema = z.object({
+  status: z.enum(['processing', 'ready']),
+  order: OrderSummarySchema.nullable()
+});
+
 export const UserGenderSchema = z.enum([
   'male',
   'female',

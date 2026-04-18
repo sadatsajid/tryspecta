@@ -17,6 +17,27 @@ enum CartStatus {
   abandoned
 }
 
+enum CheckoutSourceType {
+  cart
+  buy_now
+}
+
+enum CheckoutSessionStatus {
+  pending
+  completed
+  expired
+  failed
+}
+
+enum PromoCodeType {
+  percentage
+  fixed_amount
+}
+
+enum OrderStatus {
+  paid
+}
+
 enum UserGender {
   male
   female
@@ -34,6 +55,8 @@ model User {
   createdAt                  DateTime                    @default(now())
   updatedAt                  DateTime                    @updatedAt
   carts                      Cart[]
+  checkoutSessions           CheckoutSession[]
+  orders                     Order[]
   passwordResetChallenges    PasswordResetChallenge[]
 }
 
@@ -89,6 +112,8 @@ model Product {
   images      ProductImage[]
   properties  ProductProperty[]
   cartItems   CartItem[]
+  checkoutSessionItems CheckoutSessionItem[]
+  orderItems  OrderItem[]
 }
 
 model ProductImage {
@@ -126,6 +151,7 @@ model Cart {
   updatedAt DateTime   @updatedAt
   user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
   items     CartItem[]
+  checkoutSessions CheckoutSession[]
 
   @@index([guestId, status])
   @@index([userId, status])
@@ -145,4 +171,104 @@ model CartItem {
 
   @@unique([cartId, productId])
   @@index([cartId])
+}
+
+model PromoCode {
+  id             String        @id @default(uuid())
+  code           String        @unique
+  type           PromoCodeType
+  percentageOff  Int?
+  amountOffCents Int?
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([code, isActive])
+}
+
+model CheckoutSession {
+  id                      String                @id @default(uuid())
+  userId                  String
+  cartId                  String?
+  sourceType              CheckoutSourceType
+  status                  CheckoutSessionStatus @default(pending)
+  promoCode               String?
+  currency                String                @db.VarChar(3)
+  subtotalCents           Int
+  discountCents           Int                   @default(0)
+  stripeCheckoutSessionId String?               @unique
+  stripePaymentIntentId   String?               @unique
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+  completedAt             DateTime?
+  user                    User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cart                    Cart?                 @relation(fields: [cartId], references: [id], onDelete: SetNull)
+  items                   CheckoutSessionItem[]
+  order                   Order?
+
+  @@index([userId, status, createdAt])
+}
+
+model CheckoutSessionItem {
+  id                     String          @id @default(uuid())
+  checkoutSessionId      String
+  productId              String
+  slugSnapshot           String
+  nameSnapshot           String
+  unitPriceCentsSnapshot Int
+  currencySnapshot       String          @db.VarChar(3)
+  quantity               Int
+  imageUrlSnapshot       String
+  imageAltSnapshot       String
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+  checkoutSession        CheckoutSession @relation(fields: [checkoutSessionId], references: [id], onDelete: Cascade)
+  product                Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([checkoutSessionId])
+}
+
+model Order {
+  id                      String    @id @default(uuid())
+  userId                  String
+  checkoutSessionId       String    @unique
+  stripeCheckoutSessionId String    @unique
+  stripePaymentIntentId   String?   @unique
+  status                  OrderStatus @default(paid)
+  email                   String
+  currency                String    @db.VarChar(3)
+  subtotalCents           Int
+  discountCents           Int       @default(0)
+  shippingCents           Int       @default(0)
+  taxCents                Int       @default(0)
+  totalCents              Int
+  shippingOptionLabel     String?
+  shippingAddressSnapshot Json?
+  placedAt                DateTime  @default(now())
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkoutSession         CheckoutSession @relation(fields: [checkoutSessionId], references: [id], onDelete: Restrict)
+  items                   OrderItem[]
+
+  @@index([userId, placedAt])
+}
+
+model OrderItem {
+  id                     String   @id @default(uuid())
+  orderId                String
+  productId              String
+  slugSnapshot           String
+  nameSnapshot           String
+  unitPriceCentsSnapshot Int
+  currencySnapshot       String   @db.VarChar(3)
+  quantity               Int
+  imageUrlSnapshot       String
+  imageAltSnapshot       String
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  order                  Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product                Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
 }

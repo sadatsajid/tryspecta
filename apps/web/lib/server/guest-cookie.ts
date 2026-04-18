@@ -34,12 +34,23 @@ function isValidSignedGuestId(rawValue: string): boolean {
   return timingSafeEqual(providedBuffer, expectedBuffer);
 }
 
-export async function getOrSetGuestId(): Promise<string> {
+export async function getExistingGuestId(): Promise<string | null> {
   const cookieStore = await cookies();
   const cookieValue = cookieStore.get(COOKIE_NAME)?.value;
 
-  if (cookieValue && isValidSignedGuestId(cookieValue)) {
-    return cookieValue.split('.')[0]!;
+  if (!cookieValue || !isValidSignedGuestId(cookieValue)) {
+    return null;
+  }
+
+  return cookieValue.split('.')[0] ?? null;
+}
+
+export async function getOrSetGuestId(): Promise<string> {
+  const cookieStore = await cookies();
+  const existingGuestId = await getExistingGuestId();
+
+  if (existingGuestId) {
+    return existingGuestId;
   }
 
   const guestId = randomUUID();
