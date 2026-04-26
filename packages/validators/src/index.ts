@@ -301,16 +301,70 @@ export const CreateTryOnUploadUrlResponseSchema = z.object({
   headers: z.record(z.string(), z.string())
 });
 
+export const CreateTryOnSourceImageRequestSchema = z.object({
+  objectKey: z.string().min(1),
+  consentVersion: z.string().trim().min(1).max(64)
+});
+
+export const TryOnSourceImageSummarySchema = z.object({
+  id: z.uuid(),
+  signedImageUrl: z.url(),
+  signedThumbnailUrl: z.url(),
+  width: z.int().min(1),
+  height: z.int().min(1),
+  sizeBytes: z.int().min(1),
+  isDefault: z.boolean(),
+  lastUsedAt: z.string(),
+  createdAt: z.string()
+});
+
+export const CreateTryOnSourceImageResponseSchema = z.object({
+  sourceImage: TryOnSourceImageSummarySchema,
+  deduplicated: z.boolean()
+});
+
+export const TryOnSourceImagesResponseSchema = z.object({
+  items: z.array(TryOnSourceImageSummarySchema)
+});
+
+export const SetTryOnSourceImageDefaultResponseSchema = z.object({
+  sourceImage: TryOnSourceImageSummarySchema
+});
+
+export const DeleteTryOnSourceImageResponseSchema = z.object({
+  deleted: z.literal(true)
+});
+
+export const TryOnResultSummarySchema = z.object({
+  id: z.uuid(),
+  productId: z.uuid(),
+  productSlug: z.string().min(1),
+  productName: z.string().min(1),
+  sourceImageId: z.uuid().nullable(),
+  sourceImageThumbnailUrl: z.url().nullable(),
+  signedResultUrl: z.url(),
+  createdAt: z.string()
+});
+
+export const TryOnResultsResponseSchema = z.object({
+  items: z.array(TryOnResultSummarySchema)
+});
+
+export const DeleteTryOnResultResponseSchema = z.object({
+  deleted: z.literal(true)
+});
+
 export const InitiateTryOnRequestSchema = z.object({
-  sourceObjectKey: z.string().min(1),
+  sourceImageId: z.uuid(),
   productId: z.uuid(),
   consentVersion: z.string().trim().min(1).max(64)
 });
 
 export const InitiateTryOnResponseSchema = z.object({
-  jobId: z.uuid(),
+  jobId: z.uuid().nullable(),
   status: TryOnStatusSchema,
-  creditsRemaining: z.int().min(0)
+  creditsRemaining: z.int().min(0),
+  cachedResult: TryOnResultSummarySchema.nullable()
 });
 
 export const TryOnJobSummarySchema = z.object({
@@ -318,6 +372,7 @@ export const TryOnJobSummarySchema = z.object({
   productId: z.uuid(),
   productSlug: z.string().min(1),
   productName: z.string().min(1),
+  sourceImageId: z.uuid().nullable(),
   status: TryOnStatusSchema,
   failureReason: z.string().nullable(),
   signedResultUrl: z.url().nullable(),

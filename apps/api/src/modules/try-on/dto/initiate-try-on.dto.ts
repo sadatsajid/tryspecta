@@ -7,11 +7,11 @@ export class InitiateTryOnDto {
   productId!: string;
 
   @ApiProperty({
-    description:
-      'Temporary R2 object key previously issued by /try-on/upload-url',
+    format: 'uuid',
+    description: 'Previously saved reusable source photo identifier',
   })
-  @IsString()
-  sourceObjectKey!: string;
+  @IsUUID()
+  sourceImageId!: string;
 
   @ApiProperty({
     description: 'Version identifier for the consent copy shown to the user',

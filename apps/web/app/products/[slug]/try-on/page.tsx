@@ -5,6 +5,7 @@ import { MarketingFooter } from '@/components/landing/marketing-footer';
 import { MarketingHeader } from '@/components/landing/marketing-header';
 import { getCurrentSessionUserId } from '@/features/auth/server/session';
 import { getProductBySlug } from '@/features/catalog/server/catalog-api';
+import { listTryOnSourceImagesForCurrentRequest } from '@/features/try-on/server/try-on-api';
 import { TryOnFlow } from '@/features/try-on/try-on-flow';
 import { ApiConnectionError } from '@/lib/server/api-client';
 import styles from './try-on-page.module.css';
@@ -52,7 +53,10 @@ export default async function ProductTryOnPage({
 
   const [{ slug }, resolvedSearchParams] = await Promise.all([params, searchParams]);
   try {
-    const { product } = await getProductBySlug(slug);
+    const [{ product }, sourceImages] = await Promise.all([
+      getProductBySlug(slug),
+      listTryOnSourceImagesForCurrentRequest(),
+    ]);
 
     return (
       <>
@@ -60,6 +64,7 @@ export default async function ProductTryOnPage({
         <main className={styles.page}>
           <TryOnFlow
             initialJobId={resolvedSearchParams?.jobId ?? null}
+            initialSourceImages={sourceImages.items}
             product={{
               id: product.id,
               slug: product.slug,

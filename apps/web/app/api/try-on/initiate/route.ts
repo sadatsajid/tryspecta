@@ -6,7 +6,9 @@ export async function POST(request: NextRequest) {
   try {
     const payload = (await request.json()) as unknown;
     const response = await initiateTryOnForCurrentRequest(payload as never);
-    return NextResponse.json(response, { status: 202 });
+    return NextResponse.json(response, {
+      status: response.status === 'pending' ? 202 : 200,
+    });
   } catch (error) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

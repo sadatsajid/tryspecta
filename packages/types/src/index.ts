@@ -292,16 +292,70 @@ export interface CreateTryOnUploadUrlResponse {
   headers: Record<string, string>;
 }
 
+export interface CreateTryOnSourceImageRequest {
+  objectKey: string;
+  consentVersion: string;
+}
+
+export interface TryOnSourceImageSummary {
+  id: string;
+  signedImageUrl: string;
+  signedThumbnailUrl: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  isDefault: boolean;
+  lastUsedAt: string;
+  createdAt: string;
+}
+
+export interface CreateTryOnSourceImageResponse {
+  sourceImage: TryOnSourceImageSummary;
+  deduplicated: boolean;
+}
+
+export interface TryOnSourceImagesResponse {
+  items: TryOnSourceImageSummary[];
+}
+
+export interface SetTryOnSourceImageDefaultResponse {
+  sourceImage: TryOnSourceImageSummary;
+}
+
+export interface DeleteTryOnSourceImageResponse {
+  deleted: true;
+}
+
+export interface TryOnResultSummary {
+  id: string;
+  productId: string;
+  productSlug: string;
+  productName: string;
+  sourceImageId: string | null;
+  sourceImageThumbnailUrl: string | null;
+  signedResultUrl: string;
+  createdAt: string;
+}
+
+export interface TryOnResultsResponse {
+  items: TryOnResultSummary[];
+}
+
+export interface DeleteTryOnResultResponse {
+  deleted: true;
+}
+
 export interface InitiateTryOnRequest {
-  sourceObjectKey: string;
+  sourceImageId: string;
   productId: string;
   consentVersion: string;
 }
 
 export interface InitiateTryOnResponse {
-  jobId: string;
+  jobId: string | null;
   status: TryOnStatus;
   creditsRemaining: number;
+  cachedResult: TryOnResultSummary | null;
 }
 
 export interface TryOnJobSummary {
@@ -309,6 +363,7 @@ export interface TryOnJobSummary {
   productId: string;
   productSlug: string;
   productName: string;
+  sourceImageId: string | null;
   status: TryOnStatus;
   failureReason: string | null;
   signedResultUrl: string | null;

@@ -1,22 +1,32 @@
 import 'server-only';
 
 import type {
+  CreateTryOnSourceImageRequest,
+  CreateTryOnSourceImageResponse,
   CreateTryOnUploadUrlRequest,
   CreateTryOnUploadUrlResponse,
+  DeleteTryOnResultResponse,
+  DeleteTryOnSourceImageResponse,
   InitiateTryOnRequest,
   InitiateTryOnResponse,
-  SaveTryOnResponse,
-  SavedTryOnsResponse,
+  SetTryOnSourceImageDefaultResponse,
   TryOnJobResponse,
+  TryOnResultsResponse,
+  TryOnSourceImagesResponse,
 } from '@repo/types';
 import {
+  CreateTryOnSourceImageRequestSchema,
+  CreateTryOnSourceImageResponseSchema,
   CreateTryOnUploadUrlRequestSchema,
   CreateTryOnUploadUrlResponseSchema,
+  DeleteTryOnResultResponseSchema,
+  DeleteTryOnSourceImageResponseSchema,
   InitiateTryOnRequestSchema,
   InitiateTryOnResponseSchema,
-  SaveTryOnResponseSchema,
-  SavedTryOnsResponseSchema,
+  SetTryOnSourceImageDefaultResponseSchema,
   TryOnJobResponseSchema,
+  TryOnResultsResponseSchema,
+  TryOnSourceImagesResponseSchema,
 } from '@repo/validators';
 import { getCurrentSessionUserId } from '@/features/auth/server/session';
 import { apiRequest } from '@/lib/server/api-client';
@@ -46,6 +56,58 @@ export async function createTryOnUploadUrlForCurrentRequest(
   return CreateTryOnUploadUrlResponseSchema.parse(await response.json());
 }
 
+export async function createTryOnSourceImageForCurrentRequest(
+  input: CreateTryOnSourceImageRequest,
+): Promise<CreateTryOnSourceImageResponse> {
+  const accessToken = await getAccessTokenForCurrentRequest();
+  const payload = CreateTryOnSourceImageRequestSchema.parse(input);
+  const response = await apiRequest('/try-on/source-images', {
+    method: 'POST',
+    accessToken,
+    body: JSON.stringify(payload),
+    cache: 'no-store',
+  });
+
+  return CreateTryOnSourceImageResponseSchema.parse(await response.json());
+}
+
+export async function listTryOnSourceImagesForCurrentRequest(): Promise<TryOnSourceImagesResponse> {
+  const accessToken = await getAccessTokenForCurrentRequest();
+  const response = await apiRequest('/try-on/source-images', {
+    method: 'GET',
+    accessToken,
+    cache: 'no-store',
+  });
+
+  return TryOnSourceImagesResponseSchema.parse(await response.json());
+}
+
+export async function setDefaultTryOnSourceImageForCurrentRequest(
+  sourceImageId: string,
+): Promise<SetTryOnSourceImageDefaultResponse> {
+  const accessToken = await getAccessTokenForCurrentRequest();
+  const response = await apiRequest(`/try-on/source-images/${sourceImageId}/default`, {
+    method: 'PATCH',
+    accessToken,
+    cache: 'no-store',
+  });
+
+  return SetTryOnSourceImageDefaultResponseSchema.parse(await response.json());
+}
+
+export async function deleteTryOnSourceImageForCurrentRequest(
+  sourceImageId: string,
+): Promise<DeleteTryOnSourceImageResponse> {
+  const accessToken = await getAccessTokenForCurrentRequest();
+  const response = await apiRequest(`/try-on/source-images/${sourceImageId}`, {
+    method: 'DELETE',
+    accessToken,
+    cache: 'no-store',
+  });
+
+  return DeleteTryOnSourceImageResponseSchema.parse(await response.json());
+}
+
 export async function initiateTryOnForCurrentRequest(
   input: InitiateTryOnRequest,
 ): Promise<InitiateTryOnResponse> {
@@ -72,24 +134,26 @@ export async function getTryOnJobForCurrentRequest(jobId: string): Promise<TryOn
   return TryOnJobResponseSchema.parse(await response.json());
 }
 
-export async function saveTryOnForCurrentRequest(jobId: string): Promise<SaveTryOnResponse> {
+export async function listTryOnResultsForCurrentRequest(): Promise<TryOnResultsResponse> {
   const accessToken = await getAccessTokenForCurrentRequest();
-  const response = await apiRequest(`/try-on/${jobId}/save`, {
-    method: 'POST',
-    accessToken,
-    cache: 'no-store',
-  });
-
-  return SaveTryOnResponseSchema.parse(await response.json());
-}
-
-export async function listSavedTryOnsForCurrentRequest(): Promise<SavedTryOnsResponse> {
-  const accessToken = await getAccessTokenForCurrentRequest();
-  const response = await apiRequest('/try-on/saved', {
+  const response = await apiRequest('/try-on/results', {
     method: 'GET',
     accessToken,
     cache: 'no-store',
   });
 
-  return SavedTryOnsResponseSchema.parse(await response.json());
+  return TryOnResultsResponseSchema.parse(await response.json());
+}
+
+export async function deleteTryOnResultForCurrentRequest(
+  resultId: string,
+): Promise<DeleteTryOnResultResponse> {
+  const accessToken = await getAccessTokenForCurrentRequest();
+  const response = await apiRequest(`/try-on/results/${resultId}`, {
+    method: 'DELETE',
+    accessToken,
+    cache: 'no-store',
+  });
+
+  return DeleteTryOnResultResponseSchema.parse(await response.json());
 }

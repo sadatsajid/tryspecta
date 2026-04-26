@@ -3,10 +3,12 @@
   margin: 0 auto;
   padding: 28px 0 72px;
   display: grid;
-  gap: 24px;
+  gap: 32px;
 }
 
 .header,
+.section,
+.sectionHeader,
 .emptyCard,
 .cardBody {
   display: grid;
@@ -28,6 +30,10 @@
 .body {
   color: #615850;
   line-height: 1.65;
+}
+
+.section {
+  gap: 18px;
 }
 
 .emptyCard,

@@ -74,6 +74,8 @@ model User {
   orders                     Order[]
   passwordResetChallenges    PasswordResetChallenge[]
   tryOnJobs                  TryOnJob[]
+  tryOnSourceImages          TryOnSourceImage[]
+  tryOnResults               TryOnResult[]
   savedTryOns                SavedTryOn[]
 }
 
@@ -133,6 +135,7 @@ model Product {
   orderItems  OrderItem[]
   productAsset ProductAsset?
   tryOnJobs   TryOnJob[]
+  tryOnResults TryOnResult[]
   savedTryOns SavedTryOn[]
 }
 
@@ -307,9 +310,10 @@ model TryOnJob {
   id                String       @id @default(uuid())
   userId            String
   productId         String
+  sourceImageId     String?
   status            TryOnStatus  @default(pending)
   failureReason     String?
-  sourceObjectKey   String
+  sourceObjectKey   String?
   resultObjectKey   String?
   providerName      String
   providerJobId     String?
@@ -320,9 +324,54 @@ model TryOnJob {
   createdAt         DateTime     @default(now())
   user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   product           Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sourceImage       TryOnSourceImage? @relation(fields: [sourceImageId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
   @@index([status, startedAt])
+}
+
+model TryOnSourceImage {
+  id                 String        @id @default(uuid())
+  userId             String
+  objectKey          String        @unique
+  thumbnailObjectKey String        @unique
+  contentHash        String
+  mimeType           String
+  width              Int
+  height             Int
+  sizeBytes          Int
+  consentVersion     String
+  isDefault          Boolean       @default(false)
+  lastUsedAt         DateTime      @default(now())
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tryOnJobs          TryOnJob[]
+  tryOnResults       TryOnResult[]
+
+  @@unique([userId, contentHash])
+  @@index([userId, isDefault, createdAt])
+}
+
+model TryOnResult {
+  id                 String            @id @default(uuid())
+  userId             String
+  productId          String
+  sourceImageId      String?
+  resultObjectKey    String            @unique
+  cacheKey           String
+  providerName       String
+  promptVersion      String
+  assetVersion       String
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product            Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sourceImage        TryOnSourceImage? @relation(fields: [sourceImageId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, cacheKey])
+  @@index([userId, createdAt])
+  @@index([productId, createdAt])
 }
 
 model SavedTryOn {

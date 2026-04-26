@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ChangeEvent, KeyboardEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import type { TryOnResultSummary, TryOnSourceImageSummary } from '@repo/types';
 import { CameraFlow } from './camera-flow';
 import { validateTryOnPhoto } from './client-validator';
 import { ConsentGate } from './consent-gate';
@@ -15,6 +16,7 @@ import styles from './try-on-flow.module.css';
 
 interface TryOnFlowProps {
   initialJobId: string | null;
+  initialSourceImages: TryOnSourceImageSummary[];
   product: {
     id: string;
     slug: string;
@@ -24,6 +26,12 @@ interface TryOnFlowProps {
     priceLabel: string;
     primaryImageUrl: string;
   };
+}
+
+function resolveSelectedSourceImageId(
+  sourceImages: TryOnSourceImageSummary[],
+): string | null {
+  return sourceImages.find((item) => item.isDefault)?.id ?? sourceImages[0]?.id ?? null;
 }
 
 async function uploadSourcePhoto(file: File): Promise<string> {
@@ -66,24 +74,66 @@ async function uploadSourcePhoto(file: File): Promise<string> {
   return uploadTarget.objectKey;
 }
 
-export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
+async function createSourceImageFromFile(
+  file: File,
+  consentVersion: string,
+): Promise<{ sourceImage: TryOnSourceImageSummary }> {
+  const objectKey = await uploadSourcePhoto(file);
+  const response = await fetch('/api/try-on/source-images', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      objectKey,
+      consentVersion,
+    }),
+  });
+
+  const payload = (await response.json()) as
+    | { sourceImage: TryOnSourceImageSummary }
+    | { error?: string };
+
+  if (!response.ok || !('sourceImage' in payload)) {
+    throw new Error(
+      'error' in payload && typeof payload.error === 'string'
+        ? payload.error
+        : 'Failed to save that photo.',
+    );
+  }
+
+  return payload;
+}
+
+export function TryOnFlow({
+  initialJobId,
+  initialSourceImages,
+  product,
+}: TryOnFlowProps) {
   const router = useRouter();
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [jobId, setJobId] = useState(initialJobId);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [sourceImages, setSourceImages] = useState(initialSourceImages);
+  const [selectedSourceImageId, setSelectedSourceImageId] = useState<string | null>(
+    () => resolveSelectedSourceImageId(initialSourceImages),
+  );
+  const [cachedResult, setCachedResult] = useState<TryOnResultSummary | null>(null);
+  const [isDeletingSourceImage, setIsDeletingSourceImage] = useState(false);
+  const [isUpdatingDefault, setIsUpdatingDefault] = useState(false);
   const previewInputRef = useRef<HTMLInputElement | null>(null);
   const { data, error: statusError, isLoading } = useTryOnJob(jobId);
 
   const currentJob = data?.job ?? null;
+  const selectedSourceImage =
+    sourceImages.find((item) => item.id === selectedSourceImageId) ?? null;
   const hasActiveJob =
     currentJob?.status === 'pending' || currentJob?.status === 'processing';
   const hasCompletedJob = currentJob?.status === 'done' && currentJob.signedResultUrl;
-
   const activeError = submitError ?? statusError;
   const selectedFileLabel = useMemo(() => {
     if (!selectedFile) {
@@ -92,11 +142,23 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
 
     return `${selectedFile.name} (${Math.round(selectedFile.size / 1024)} KB)`;
   }, [selectedFile]);
-  const canGenerate = consentAccepted && selectedFile && !isSubmitting && !hasActiveJob;
+  const canGenerate =
+    consentAccepted &&
+    (selectedFile !== null || selectedSourceImageId !== null) &&
+    !isSubmitting &&
+    !hasActiveJob;
 
   useEffect(() => {
     setIsHydrated(true);
   }, []);
+
+  useEffect(() => {
+    if (!selectedSourceImageId || sourceImages.some((item) => item.id === selectedSourceImageId)) {
+      return;
+    }
+
+    setSelectedSourceImageId(resolveSelectedSourceImageId(sourceImages));
+  }, [selectedSourceImageId, sourceImages]);
 
   useEffect(() => {
     if (!selectedFile) {
@@ -118,22 +180,38 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
       return;
     }
 
-    if (!selectedFile) {
-      setSubmitError('Choose a photo first.');
+    if (!selectedFile && !selectedSourceImageId) {
+      setSubmitError('Choose a saved photo or upload a new one first.');
       return;
     }
 
     setIsSubmitting(true);
     setSubmitError(null);
-    setSaveState('idle');
+    setCachedResult(null);
 
     try {
-      const validation = await validateTryOnPhoto(selectedFile);
-      if (!validation.ok) {
-        throw new Error(validation.error ?? 'That photo did not pass validation.');
+      let sourceImageId = selectedSourceImageId;
+
+      if (selectedFile) {
+        const validation = await validateTryOnPhoto(selectedFile);
+        if (!validation.ok) {
+          throw new Error(validation.error ?? 'That photo did not pass validation.');
+        }
+
+        const created = await createSourceImageFromFile(selectedFile, 'v1');
+        sourceImageId = created.sourceImage.id;
+        setSourceImages((current) => {
+          const next = current.filter((item) => item.id !== created.sourceImage.id);
+          return [created.sourceImage, ...next];
+        });
+        setSelectedSourceImageId(created.sourceImage.id);
+        setSelectedFile(null);
       }
 
-      const sourceObjectKey = await uploadSourcePhoto(selectedFile);
+      if (!sourceImageId) {
+        throw new Error('Choose a saved photo or upload a new one first.');
+      }
+
       const initiateResponse = await fetch('/api/try-on/initiate', {
         method: 'POST',
         headers: {
@@ -141,15 +219,19 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
         },
         body: JSON.stringify({
           productId: product.id,
-          sourceObjectKey,
+          sourceImageId,
           consentVersion: 'v1',
         }),
       });
       const payload = (await initiateResponse.json()) as
-        | { jobId: string }
+        | {
+            jobId: string | null;
+            cachedResult: TryOnResultSummary | null;
+            status: 'pending' | 'done';
+          }
         | { error?: string };
 
-      if (!initiateResponse.ok || !('jobId' in payload)) {
+      if (!initiateResponse.ok || !('status' in payload)) {
         throw new Error(
           'error' in payload && typeof payload.error === 'string'
             ? payload.error
@@ -157,6 +239,18 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
         );
       }
 
+      if (payload.cachedResult) {
+        setJobId(null);
+        setCachedResult(payload.cachedResult);
+        router.replace(`/products/${product.slug}/try-on`, { scroll: false });
+        return;
+      }
+
+      if (!payload.jobId) {
+        throw new Error('We could not start the try-on job.');
+      }
+
+      setCachedResult(null);
       setJobId(payload.jobId);
       router.replace(`/products/${product.slug}/try-on?jobId=${payload.jobId}`, {
         scroll: false,
@@ -170,42 +264,100 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
     }
   }
 
-  async function handleSave(): Promise<void> {
-    if (!jobId) {
+  async function handleDeleteSourceImage(): Promise<void> {
+    if (!selectedSourceImageId || isDeletingSourceImage) {
       return;
     }
 
-    setSaveState('saving');
+    const confirmed = window.confirm('Delete this saved photo?');
+    if (!confirmed) {
+      return;
+    }
+
+    setIsDeletingSourceImage(true);
+    setSubmitError(null);
     try {
-      const response = await fetch(`/api/try-on/${jobId}/save`, {
-        method: 'POST',
+      const response = await fetch(`/api/try-on/source-images/${selectedSourceImageId}`, {
+        method: 'DELETE',
       });
       const payload = (await response.json()) as { error?: string };
 
       if (!response.ok) {
-        throw new Error(payload.error ?? 'Failed to save the result.');
+        throw new Error(payload.error ?? 'Failed to delete the saved photo.');
       }
 
-      setSaveState('saved');
-    } catch (caughtError) {
-      setSaveState('idle');
-      setSubmitError(
-        caughtError instanceof Error ? caughtError.message : 'Failed to save the result.',
+      setSourceImages((current) =>
+        current.filter((item) => item.id !== selectedSourceImageId),
       );
+      setSelectedFile(null);
+      setCachedResult(null);
+    } catch (caughtError) {
+      setSubmitError(
+        caughtError instanceof Error ? caughtError.message : 'Failed to delete the saved photo.',
+      );
+    } finally {
+      setIsDeletingSourceImage(false);
+    }
+  }
+
+  async function handleMakeDefault(): Promise<void> {
+    if (!selectedSourceImageId || !selectedSourceImage || selectedSourceImage.isDefault) {
+      return;
+    }
+
+    setIsUpdatingDefault(true);
+    setSubmitError(null);
+    try {
+      const response = await fetch(
+        `/api/try-on/source-images/${selectedSourceImageId}/default`,
+        {
+          method: 'PATCH',
+        },
+      );
+      const payload = (await response.json()) as
+        | { sourceImage: TryOnSourceImageSummary }
+        | { error?: string };
+
+      if (!response.ok || !('sourceImage' in payload)) {
+        throw new Error(
+          'error' in payload && typeof payload.error === 'string'
+            ? payload.error
+            : 'Failed to update the default photo.',
+        );
+      }
+
+      setSourceImages((current) =>
+        current.map((item) => ({
+          ...item,
+          isDefault: item.id === payload.sourceImage.id,
+        })),
+      );
+    } catch (caughtError) {
+      setSubmitError(
+        caughtError instanceof Error ? caughtError.message : 'Failed to update the default photo.',
+      );
+    } finally {
+      setIsUpdatingDefault(false);
     }
   }
 
   function handleRetry(): void {
     setJobId(null);
-    setSelectedFile(null);
+    setCachedResult(null);
     setSubmitError(null);
-    setSaveState('idle');
     router.replace(`/products/${product.slug}/try-on`, { scroll: false });
   }
 
   function handlePreviewFileSelected(event: ChangeEvent<HTMLInputElement>): void {
     const file = event.currentTarget.files?.[0] ?? null;
+    handleFileSelected(file);
+  }
+
+  function handleFileSelected(file: File | null): void {
     setSelectedFile(file);
+    if (file) {
+      setCachedResult(null);
+    }
   }
 
   function openPreviewFilePicker(): void {
@@ -224,6 +376,23 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
     event.preventDefault();
     openPreviewFilePicker();
   }
+
+  const showingLocalPreview = previewUrl !== null;
+  const heroPreviewUrl = showingLocalPreview ? previewUrl : selectedSourceImage?.signedImageUrl ?? null;
+  const activeResult =
+    cachedResult ??
+    (hasCompletedJob && currentJob?.signedResultUrl
+      ? {
+          id: currentJob.id,
+          productId: currentJob.productId,
+          productSlug: currentJob.productSlug,
+          productName: currentJob.productName,
+          sourceImageId: currentJob.sourceImageId,
+          sourceImageThumbnailUrl: selectedSourceImage?.signedThumbnailUrl ?? null,
+          signedResultUrl: currentJob.signedResultUrl,
+          createdAt: currentJob.completedAt ?? currentJob.createdAt,
+        }
+      : null);
 
   return (
     <div className={styles.page}>
@@ -252,7 +421,7 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
               Try on {product.name}
             </h1>
             <p className={styles.heroBody}>
-              Upload one clear photo. We&apos;ll place this frame on your face.
+              Keep one clear portrait on hand, then move through frames without starting over.
             </p>
           </div>
 
@@ -270,16 +439,14 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
             <ProgressView startedAt={currentJob.startedAt} status={currentJob.status} />
           ) : null}
 
-          {!isLoading && hasCompletedJob && currentJob && currentJob.signedResultUrl ? (
+          {!isLoading && activeResult ? (
             <ResultView
-              jobId={currentJob.id}
               productId={product.id}
-              productSlug={currentJob.productSlug}
-              productName={currentJob.productName}
-              resultUrl={currentJob.signedResultUrl}
-              saveState={saveState}
+              productSlug={activeResult.productSlug}
+              productName={activeResult.productName}
+              resultUrl={activeResult.signedResultUrl}
+              sourceLabel={cachedResult ? 'Saved match' : 'Ready'}
               onRetry={handleRetry}
-              onSave={() => void handleSave()}
             />
           ) : null}
 
@@ -300,12 +467,25 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
             </section>
           ) : null}
 
-          {!currentJob && !isLoading ? (
-            <section className={styles.uploadPanel} aria-label="Upload your photo">
+          {!currentJob && !isLoading && !activeResult ? (
+            <section className={styles.uploadPanel} aria-label="Choose your try-on photo">
               <div className={styles.photoPreview}>
-                {previewUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={previewUrl} alt="Selected photo preview" className={styles.previewImage} />
+                {heroPreviewUrl ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={heroPreviewUrl}
+                      alt={
+                        showingLocalPreview
+                          ? 'Selected photo preview'
+                          : 'Saved try-on photo preview'
+                      }
+                      className={styles.previewImage}
+                    />
+                    <div className={styles.previewBadge}>
+                      {showingLocalPreview ? 'New photo' : 'Saved photo'}
+                    </div>
+                  </>
                 ) : (
                   <>
                     <div
@@ -319,7 +499,7 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
                       <span className={styles.previewIcon} aria-hidden="true">
                         +
                       </span>
-                      <span>Upload a front-facing photo</span>
+                      <span>Upload your first saved try-on photo</span>
                     </div>
                     {isHydrated ? (
                       <input
@@ -335,13 +515,87 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
                 )}
               </div>
 
+              {sourceImages.length > 0 ? (
+                <section className={styles.savedPhotoPanel}>
+                  <div className={styles.sectionHeader}>
+                    <h2 className={styles.savedPhotoTitle}>Your saved photos</h2>
+                    <p className={styles.sectionBody}>
+                      Reuse a portrait you trust, or upload a new one when you want a different look.
+                    </p>
+                  </div>
+                  <div className={styles.savedPhotoRail}>
+                    {sourceImages.map((item) => {
+                      const selected = !selectedFile && item.id === selectedSourceImageId;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`${styles.savedPhotoButton} ${selected ? styles.savedPhotoButtonActive : ''}`}
+                          onClick={() => {
+                            setSelectedFile(null);
+                            setSelectedSourceImageId(item.id);
+                            setCachedResult(null);
+                          }}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={item.signedThumbnailUrl}
+                            alt="Saved try-on photo thumbnail"
+                            className={styles.savedPhotoThumb}
+                          />
+                          <span>{item.isDefault ? 'Default' : 'Saved photo'}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className={styles.sourceActions}>
+                    <button
+                      type="button"
+                      onClick={() => void handleMakeDefault()}
+                      disabled={
+                        !selectedSourceImageId ||
+                        !selectedSourceImage ||
+                        selectedSourceImage.isDefault ||
+                        isUpdatingDefault
+                      }
+                      className={styles.secondaryButton}
+                    >
+                      {isUpdatingDefault ? 'Updating...' : 'Make default'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteSourceImage()}
+                      disabled={!selectedSourceImageId || isDeletingSourceImage}
+                      className={styles.secondaryButton}
+                    >
+                      {isDeletingSourceImage ? 'Deleting...' : 'Delete photo'}
+                    </button>
+                    {showingLocalPreview ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedFile(null)}
+                        className={styles.secondaryButton}
+                      >
+                        Use saved photo
+                      </button>
+                    ) : null}
+                  </div>
+                </section>
+              ) : null}
+
               <div className={styles.uploadControls}>
-                <UploadFlow disabled={isSubmitting || hasActiveJob} onFileSelected={setSelectedFile} />
-                <CameraFlow disabled={isSubmitting || hasActiveJob} onFileSelected={setSelectedFile} />
+                <UploadFlow disabled={isSubmitting || hasActiveJob} onFileSelected={handleFileSelected} />
+                <CameraFlow disabled={isSubmitting || hasActiveJob} onFileSelected={handleFileSelected} />
               </div>
 
               {selectedFileLabel ? (
                 <p className={styles.fileLabel}>Selected: {selectedFileLabel}</p>
+              ) : selectedSourceImage ? (
+                <p className={styles.fileLabel}>
+                  Using your saved photo from{' '}
+                  {new Date(selectedSourceImage.createdAt).toLocaleDateString()}
+                </p>
               ) : null}
 
               <ConsentGate checked={consentAccepted} onChange={setConsentAccepted} />
@@ -352,7 +606,11 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
                 disabled={!canGenerate}
                 className={styles.primaryButton}
               >
-                {isSubmitting ? 'Starting...' : 'Generate try-on'}
+                {isSubmitting
+                  ? 'Preparing...'
+                  : selectedSourceImageId && !selectedFile
+                    ? 'Try with saved photo'
+                    : 'Save photo and generate'}
               </button>
 
               {activeError ? <p className={styles.errorText}>{activeError}</p> : null}

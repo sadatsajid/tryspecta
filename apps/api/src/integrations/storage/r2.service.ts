@@ -92,8 +92,19 @@ export class R2Service {
     };
   }
 
-  buildResultObjectKey(userId: string, jobId: string): string {
-    return `try-on/results/${userId}/${jobId}.png`;
+  buildSourceImageObjectKey(userId: string, sourceImageId: string): string {
+    return `try-on/source/${userId}/${sourceImageId}.webp`;
+  }
+
+  buildSourceImageThumbnailObjectKey(
+    userId: string,
+    sourceImageId: string,
+  ): string {
+    return `try-on/source-thumbs/${userId}/${sourceImageId}.webp`;
+  }
+
+  buildResultObjectKey(userId: string, resultId: string): string {
+    return `try-on/results/${userId}/${resultId}.png`;
   }
 
   isAllowedRawObjectKeyForUser(objectKey: string, userId: string): boolean {

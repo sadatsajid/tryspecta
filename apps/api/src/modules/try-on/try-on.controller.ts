@@ -1,8 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Req,
   UseGuards,
@@ -15,22 +18,35 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type {
+  CreateTryOnSourceImageResponse,
   CreateTryOnUploadUrlResponse,
+  DeleteTryOnResultResponse,
+  DeleteTryOnSourceImageResponse,
   InitiateTryOnResponse,
   MeResponse,
   SaveTryOnResponse,
   SavedTryOnsResponse,
+  SetTryOnSourceImageDefaultResponse,
   TryOnJobResponse,
+  TryOnResultsResponse,
+  TryOnSourceImagesResponse,
 } from '@repo/types';
 import {
+  CreateTryOnSourceImageResponseSchema,
   CreateTryOnUploadUrlResponseSchema,
+  DeleteTryOnResultResponseSchema,
+  DeleteTryOnSourceImageResponseSchema,
   InitiateTryOnResponseSchema,
   SaveTryOnResponseSchema,
   SavedTryOnsResponseSchema,
+  SetTryOnSourceImageDefaultResponseSchema,
   TryOnJobResponseSchema,
+  TryOnResultsResponseSchema,
+  TryOnSourceImagesResponseSchema,
 } from '@repo/validators';
 import type { Request } from 'express';
 import { CreateUploadUrlDto } from './dto/create-upload-url.dto';
+import { CreateSourceImageDto } from './dto/create-source-image.dto';
 import { InitiateTryOnDto } from './dto/initiate-try-on.dto';
 import { TryOnService } from './try-on.service';
 
@@ -57,6 +73,61 @@ export class TryOnController {
     );
   }
 
+  @Post('source-images')
+  @ApiOperation({
+    summary: 'Create a reusable saved photo from a temporary upload',
+  })
+  @ApiOkResponse({ description: 'Saved try-on source photo' })
+  async createSourceImage(
+    @Req() req: RequestWithMe,
+    @Body() dto: CreateSourceImageDto,
+  ): Promise<CreateTryOnSourceImageResponse> {
+    return CreateTryOnSourceImageResponseSchema.parse(
+      await this.tryOnService.createSourceImage(req.user.id, dto),
+    );
+  }
+
+  @Get('source-images')
+  @ApiOperation({
+    summary: 'List reusable saved try-on photos for the authenticated user',
+  })
+  @ApiOkResponse({ description: 'Saved try-on photos' })
+  async listSourceImages(
+    @Req() req: RequestWithMe,
+  ): Promise<TryOnSourceImagesResponse> {
+    return TryOnSourceImagesResponseSchema.parse(
+      await this.tryOnService.listSourceImages(req.user.id),
+    );
+  }
+
+  @Patch('source-images/:id/default')
+  @ApiOperation({
+    summary: 'Mark a saved try-on photo as the default selection',
+  })
+  @ApiOkResponse({ description: 'Updated default try-on photo' })
+  async setDefaultSourceImage(
+    @Req() req: RequestWithMe,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<SetTryOnSourceImageDefaultResponse> {
+    return SetTryOnSourceImageDefaultResponseSchema.parse(
+      await this.tryOnService.setDefaultSourceImage(req.user.id, id),
+    );
+  }
+
+  @Delete('source-images/:id')
+  @ApiOperation({
+    summary: 'Delete a saved try-on photo',
+  })
+  @ApiOkResponse({ description: 'Saved try-on photo deleted' })
+  async deleteSourceImage(
+    @Req() req: RequestWithMe,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<DeleteTryOnSourceImageResponse> {
+    return DeleteTryOnSourceImageResponseSchema.parse(
+      await this.tryOnService.deleteSourceImage(req.user.id, id),
+    );
+  }
+
   @Post('initiate')
   @ApiOperation({ summary: 'Reserve a credit and start a try-on job' })
   @ApiOkResponse({ description: 'Accepted try-on job' })
@@ -66,6 +137,31 @@ export class TryOnController {
   ): Promise<InitiateTryOnResponse> {
     return InitiateTryOnResponseSchema.parse(
       await this.tryOnService.initiate(req.user.id, dto),
+    );
+  }
+
+  @Get('results')
+  @ApiOperation({
+    summary: 'List generated try-on results for the authenticated user',
+  })
+  @ApiOkResponse({ description: 'Generated try-on results' })
+  async listResults(@Req() req: RequestWithMe): Promise<TryOnResultsResponse> {
+    return TryOnResultsResponseSchema.parse(
+      await this.tryOnService.listResults(req.user.id),
+    );
+  }
+
+  @Delete('results/:id')
+  @ApiOperation({
+    summary: 'Delete a generated try-on result',
+  })
+  @ApiOkResponse({ description: 'Try-on result deleted' })
+  async deleteResult(
+    @Req() req: RequestWithMe,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<DeleteTryOnResultResponse> {
+    return DeleteTryOnResultResponseSchema.parse(
+      await this.tryOnService.deleteResult(req.user.id, id),
     );
   }
 
