@@ -12,3 +12,4 @@ apps/*/.env
 apps/*/.env.local
 packages/*/.env
 .DS_Store
+.claude

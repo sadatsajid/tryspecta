@@ -46,63 +46,43 @@ const LENS_TYPE_CARDS = [
     glow: "peach" as const,
   },
   {
-    label: "DESIGNR GLASSES",
+    label: "DESIGNER GLASSES",
     src: "/images/model-3.jpg",
     alt: "Person wearing round sunglasses-style frames",
     objectPosition: "52% 20%",
     glow: "gold" as const,
   },
-];
+] as const;
 
-/** Unsplash — community-style portraits (see unsplash.com/license). */
-const FAN_FAVORITES = [
+const HOW_IT_WORKS = [
   {
-    src: "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=600&q=85&auto=format&fit=crop",
-    alt: "Person wearing eyeglasses, professional portrait",
+    title: "One Photo.",
+    body: "Take a selfie. No scans, no measurements, no app downloads. That's the entire setup.",
   },
   {
-    src: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&q=85&auto=format&fit=crop",
-    alt: "Person wearing glasses, smiling",
+    title: "Any Frame.",
+    body: "Browse our catalog — or snap any pair you spot in the wild. The world is your showroom.",
   },
   {
-    src: "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=600&q=85&auto=format&fit=crop",
-    alt: "Person with eyewear, natural light portrait",
+    title: "In Seconds.",
+    body: "AI handles the work. You see yourself wearing them faster than the kettle boils.",
+  },
+] as const;
+
+const TESTIMONIALS = [
+  {
+    quote:
+      "I tried on twelve frames before bed. Bought two. They look exactly like the preview.",
+    author: "Maya, designer",
   },
   {
-    src: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=600&q=85&auto=format&fit=crop",
-    alt: "Person wearing stylish frames",
+    quote: "I haven't walked into an optical store in six months. Why would I?",
+    author: "David, software engineer",
   },
   {
-    src: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&q=85&auto=format&fit=crop",
-    alt: "Person wearing glasses, outdoor portrait",
-  },
-  {
-    src: "https://images.unsplash.com/photo-1519345182560-3f2917c472ef?w=600&q=85&auto=format&fit=crop",
-    alt: "Person smiling, headshot portrait",
-  },
-  {
-    src: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&q=85&auto=format&fit=crop",
-    alt: "Woman with hoop earrings, portrait",
-  },
-  {
-    src: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=600&q=85&auto=format&fit=crop",
-    alt: "Person leaning on wall, casual portrait",
-  },
-  {
-    src: "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=600&q=85&auto=format&fit=crop",
-    alt: "Person in beanie, outdoor portrait",
-  },
-  {
-    src: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=85&auto=format&fit=crop",
-    alt: "Woman smiling, bright portrait",
-  },
-  {
-    src: "https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?w=600&q=85&auto=format&fit=crop",
-    alt: "Person with curly hair, portrait",
-  },
-  {
-    src: "https://images.unsplash.com/photo-1544723795-3fb6469f5b39?w=600&q=85&auto=format&fit=crop",
-    alt: "Person wearing glasses, relaxed portrait",
+    quote:
+      "I sent four options to my sister. She picked one. I ordered it on the train. That used to be a whole weekend.",
+    author: "Priya, student",
   },
 ] as const;
 
@@ -112,25 +92,30 @@ export function TrySpectaHero() {
       <MarketingHeader />
 
       <main className={styles.main}>
+        {/* ── Hero ─────────────────────────────────────────────── */}
         <section className={styles.hero} aria-label="Hero">
           <div className={styles.heroContent}>
             <h1 className={styles.heroHeadline}>
-              See the World in
+              See yourself in them.
               <br />
-              Style &amp; Clarity
+              <span className={styles.heroHeadlineAccent}>
+                Before you ever wear them.
+              </span>
             </h1>
             <p className={styles.heroDescription}>
-              Upgrade your vision with stylish, high-quality eyeglasses designed
-              for both comfort and clarity. Whether you need prescription
-              glasses, blue-light blocking lenses, or fashion-forward frames, we
-              have a curated collection just for you.
+              Upload a photo. Pick a frame. Watch yourself try on glasses from
+              anywhere — in seconds. No store. No appointment. No guessing.
             </p>
             <Link href="/products" className={styles.shopButton}>
-              Shop now <span aria-hidden="true">→</span>
+              Try on a frame <span aria-hidden="true">→</span>
             </Link>
           </div>
 
-          <div className={styles.heroImageWrap} style={{ position: "relative" }} aria-hidden="true">
+          <div
+            className={styles.heroImageWrap}
+            style={{ position: "relative" }}
+            aria-hidden="true"
+          >
             <Image
               src="/images/hero-model.jpg"
               alt=""
@@ -142,20 +127,32 @@ export function TrySpectaHero() {
           </div>
         </section>
 
+        {/* ── How It Works Strip ────────────────────────────────── */}
+        <section className={styles.featureStrip} aria-label="How it works">
+          <div className={styles.featureStripInner}>
+            {HOW_IT_WORKS.map((f) => (
+              <div key={f.title} className={styles.featureItem}>
+                <h3 className={styles.featureTitle}>{f.title}</h3>
+                <p className={styles.featureSub}>{f.body}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── Shop by Lens Type ─────────────────────────────────── */}
         <section
           className={styles.lensTypeSection}
           aria-labelledby="lens-type-heading"
         >
           <div className={styles.lensTypeInner}>
             <h2 id="lens-type-heading" className={styles.lensTypeTitle}>
-              Shop Frames by Lens Type
+              Built for the way you actually shop.
             </h2>
-            <p className={styles.lensTypeLead}>
-              We Collaborating with the Best in Eyewear
-            </p>
+            <p className={styles.lensTypeLead}>Your face. Every frame type.</p>
             <p className={styles.lensTypeSub}>
-              We partner with industry-leading eyewear brands and lens
-              manufacturers to bring you the finest selection of glasses.
+              Try on before you buy — available across every lens category in
+              our catalog. Progressives, blue-light, designer — see them all on
+              you first.
             </p>
 
             <div className={styles.lensCardGrid}>
@@ -166,10 +163,7 @@ export function TrySpectaHero() {
                   className={`${styles.lensCard} ${LENS_GLOW_CLASS[card.glow]}`}
                   aria-label={`Shop frames — ${card.label}`}
                 >
-                  <div
-                    className={styles.lensCardImageWrap}
-                    style={{ position: "relative" }}
-                  >
+                  <div className={styles.lensCardImageWrap}>
                     <Image
                       src={card.src}
                       alt={card.alt}
@@ -191,17 +185,15 @@ export function TrySpectaHero() {
           </div>
         </section>
 
-        <section
-          className={styles.brands}
-          aria-labelledby="brands-heading"
-        >
+        {/* ── Brands ───────────────────────────────────────────── */}
+        <section className={styles.brands} aria-labelledby="brands-heading">
           <div className={styles.brandsInner}>
             <div className={styles.brandsHeader}>
               <h2 id="brands-heading" className={styles.brandsTitle}>
                 Brands we carry
               </h2>
               <p className={styles.brandsSub}>
-                Frames and styles from names you recognize—curated for quality
+                Frames and styles from names you recognize — curated for quality
                 and fit, with try-on where assets are ready.
               </p>
             </div>
@@ -230,43 +222,74 @@ export function TrySpectaHero() {
           </div>
         </section>
 
+        {/* ── Emotional ─────────────────────────────────────────── */}
         <section
-          className={styles.favorites}
-          id="fan-favorites"
-          aria-labelledby="favorites-heading"
+          className={styles.emotional}
+          aria-labelledby="emotional-heading"
         >
-          <div className={styles.favoritesHeader}>
-            <h2 id="favorites-heading" className={styles.favoritesTitle}>
-              Our Fan&apos;s favorites
+          <div className={styles.emotionalInner}>
+            <p className={styles.emotionalEyebrow}>
+              The mirror just got smarter.
+            </p>
+            <h2 id="emotional-heading" className={styles.emotionalHeadline}>
+              Glasses aren&apos;t an accessory.
+              <br />
+              They&apos;re the first thing the world sees.
             </h2>
-            <p className={styles.favoritesSub}>
-              These frames are tried, tested, and loved by our community—many of
-              the same styles you&apos;ll browse in the catalog, with try-on
-              enabled only where assets meet our quality bar. Whether you need an
-              everyday staple or a standout statement piece, these picks never go
-              out of style.
+            <p className={styles.emotionalBody}>
+              They sit where you smile. Where you speak. Where you make eye
+              contact in interviews, on first dates, in the photos you&apos;ll
+              keep for years. The right pair doesn&apos;t just fit your face —
+              it tells the world who you are, before you say a word.
+            </p>
+            <p className={styles.emotionalBody}>
+              TrySpecta gives you certainty. Not someone else&apos;s opinion.
+              Not a salesperson&apos;s nod.{" "}
+              <em>You — looking at you — wearing the frame.</em>
             </p>
           </div>
-          <div className={styles.favoritesRow}>
-            {FAN_FAVORITES.map((item, index) => (
-              <div
-                key={`${item.src}-${index}`}
-                className={styles.favoriteCard}
-              >
-                <Image
-                  src={item.src}
-                  alt={item.alt}
-                  fill
-                  sizes="(max-width: 900px) 42vw, 180px"
-                  className={styles.favoriteImg}
-                />
-              </div>
-            ))}
+        </section>
+
+        {/* ── Testimonials ─────────────────────────────────────── */}
+        <section
+          className={styles.testimonials}
+          aria-labelledby="testimonials-heading"
+        >
+          <div className={styles.testimonialsInner}>
+            <h2 id="testimonials-heading" className={styles.testimonialsTitle}>
+              Trusted by people who don&apos;t have time to waste.
+            </h2>
+            <div className={styles.testimonialsGrid}>
+              {TESTIMONIALS.map((t) => (
+                <div key={t.author} className={styles.testimonialCard}>
+                  <p className={styles.testimonialQuote}>
+                    &ldquo;{t.quote}&rdquo;
+                  </p>
+                  <p className={styles.testimonialAuthor}>— {t.author}</p>
+                </div>
+              ))}
+            </div>
           </div>
-          <div className={styles.dots} aria-hidden="true">
-            <span className={`${styles.dot} ${styles.dotActive}`} />
-            <span className={styles.dot} />
-            <span className={styles.dot} />
+        </section>
+
+        {/* ── Final CTA ─────────────────────────────────────────── */}
+        <section className={styles.ctaSection} aria-labelledby="cta-heading">
+          <div className={styles.ctaInner}>
+            <h2 id="cta-heading" className={styles.ctaHeadline}>
+              Your face. Any frame.
+              <br />
+              <span className={styles.ctaHeadlineAccent}>Right now.</span>
+            </h2>
+            <p className={styles.ctaBody}>
+              Stop guessing. Stop driving. The showroom is on your screen. The
+              perfect pair is one photo away.
+            </p>
+            <Link href="/products" className={styles.ctaButton}>
+              Try on your first frame — free <span aria-hidden="true">→</span>
+            </Link>
+            <p className={styles.ctaNote}>
+              No signup required. Upload and see.
+            </p>
           </div>
         </section>
       </main>

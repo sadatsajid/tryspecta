@@ -1,0 +1,61 @@
+.page {
+  width: min(1100px, 94vw);
+  margin: 0 auto;
+  padding: 28px 0 72px;
+  display: grid;
+  gap: 24px;
+}
+
+.header,
+.emptyCard,
+.cardBody {
+  display: grid;
+  gap: 12px;
+}
+
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #7b5d32;
+}
+
+.title {
+  font-size: clamp(28px, 3.8vw, 48px);
+  line-height: 1;
+}
+
+.body {
+  color: #615850;
+  line-height: 1.65;
+}
+
+.emptyCard,
+.card {
+  padding: 20px;
+  border-radius: 24px;
+  border: 1px solid #e7dece;
+  background: #fffdfa;
+  box-shadow: 0 16px 36px rgba(92, 72, 39, 0.08);
+}
+
+.emptyTitle,
+.cardTitle {
+  font-size: 22px;
+}
+
+.grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.card {
+  display: grid;
+  gap: 14px;
+}
+
+.image {
+  width: 100%;
+  border-radius: 18px;
+}

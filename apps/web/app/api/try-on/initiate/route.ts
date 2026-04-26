@@ -1,0 +1,22 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { initiateTryOnForCurrentRequest } from '@/features/try-on/server/try-on-api';
+import { ApiRequestError } from '@/lib/server/api-client';
+
+export async function POST(request: NextRequest) {
+  try {
+    const payload = (await request.json()) as unknown;
+    const response = await initiateTryOnForCurrentRequest(payload as never);
+    return NextResponse.json(response, { status: 202 });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (error instanceof ApiRequestError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+
+    const message = error instanceof Error ? error.message : 'Failed to initiate try-on';
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

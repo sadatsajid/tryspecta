@@ -45,6 +45,20 @@ enum UserGender {
   prefer_not_to_say
 }
 
+enum AssetQaStatus {
+  draft
+  approved
+  disabled
+}
+
+enum TryOnStatus {
+  pending
+  processing
+  done
+  failed
+  rejected
+}
+
 model User {
   id                         String                      @id @default(uuid())
   email                      String                      @unique
@@ -52,12 +66,15 @@ model User {
   gender                     UserGender?
   passwordHash               String?
   emailVerifiedAt            DateTime?
+  tryOnCreditsRemaining      Int                         @default(10)
   createdAt                  DateTime                    @default(now())
   updatedAt                  DateTime                    @updatedAt
   carts                      Cart[]
   checkoutSessions           CheckoutSession[]
   orders                     Order[]
   passwordResetChallenges    PasswordResetChallenge[]
+  tryOnJobs                  TryOnJob[]
+  savedTryOns                SavedTryOn[]
 }
 
 model EmailVerificationChallenge {
@@ -114,6 +131,9 @@ model Product {
   cartItems   CartItem[]
   checkoutSessionItems CheckoutSessionItem[]
   orderItems  OrderItem[]
+  productAsset ProductAsset?
+  tryOnJobs   TryOnJob[]
+  savedTryOns SavedTryOn[]
 }
 
 model ProductImage {
@@ -271,4 +291,48 @@ model OrderItem {
   product                Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@index([orderId])
+}
+
+model ProductAsset {
+  id        String        @id @default(uuid())
+  productId String        @unique
+  overlayUrl String
+  qaStatus  AssetQaStatus @default(draft)
+  notes     String?
+  updatedAt DateTime      @updatedAt
+  product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model TryOnJob {
+  id                String       @id @default(uuid())
+  userId            String
+  productId         String
+  status            TryOnStatus  @default(pending)
+  failureReason     String?
+  sourceObjectKey   String
+  resultObjectKey   String?
+  providerName      String
+  providerJobId     String?
+  providerLatencyMs Int?
+  consentVersion    String
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime     @default(now())
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product           Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([status, startedAt])
+}
+
+model SavedTryOn {
+  id              String   @id @default(uuid())
+  userId          String
+  productId       String
+  resultObjectKey String
+  createdAt       DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
 }

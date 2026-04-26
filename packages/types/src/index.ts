@@ -260,6 +260,87 @@ export interface ForgotPasswordResponse {
   devResetToken?: string;
 }
 
+export type AssetQaStatus = 'draft' | 'approved' | 'disabled';
+
+export type TryOnStatus =
+  | 'pending'
+  | 'processing'
+  | 'done'
+  | 'failed'
+  | 'rejected';
+
+export interface ProductAssetSummary {
+  id: string;
+  productId: string;
+  productSlug: string;
+  productName: string;
+  qaStatus: AssetQaStatus;
+  overlayUrl: string;
+  notes: string | null;
+  updatedAt: string;
+}
+
+export interface CreateTryOnUploadUrlRequest {
+  mimeType: string;
+  fileName?: string;
+}
+
+export interface CreateTryOnUploadUrlResponse {
+  objectKey: string;
+  uploadUrl: string;
+  uploadMethod: 'PUT';
+  headers: Record<string, string>;
+}
+
+export interface InitiateTryOnRequest {
+  sourceObjectKey: string;
+  productId: string;
+  consentVersion: string;
+}
+
+export interface InitiateTryOnResponse {
+  jobId: string;
+  status: TryOnStatus;
+  creditsRemaining: number;
+}
+
+export interface TryOnJobSummary {
+  id: string;
+  productId: string;
+  productSlug: string;
+  productName: string;
+  status: TryOnStatus;
+  failureReason: string | null;
+  signedResultUrl: string | null;
+  providerName: string;
+  providerLatencyMs: number | null;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  creditsRemaining: number;
+}
+
+export interface TryOnJobResponse {
+  job: TryOnJobSummary;
+}
+
+export interface SavedTryOnSummary {
+  id: string;
+  productId: string;
+  productSlug: string;
+  productName: string;
+  signedResultUrl: string;
+  createdAt: string;
+}
+
+export interface SavedTryOnsResponse {
+  items: SavedTryOnSummary[];
+}
+
+export interface SaveTryOnResponse {
+  savedTryOn: SavedTryOnSummary;
+}
+
 export interface ResetPasswordRequest {
   token: string;
   password: string;
