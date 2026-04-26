@@ -61,7 +61,9 @@ export class TryOnService {
     },
   ): Promise<CreateTryOnSourceImageResponse> {
     if (!this.r2Service.isAllowedRawObjectKeyForUser(input.objectKey, userId)) {
-      throw new ConflictException('That upload key is not valid for this account');
+      throw new ConflictException(
+        'That upload key is not valid for this account',
+      );
     }
 
     try {
@@ -118,10 +120,11 @@ export class TryOnService {
         userId,
         sourceImageId,
       );
-      const thumbnailObjectKey = this.r2Service.buildSourceImageThumbnailObjectKey(
-        userId,
-        sourceImageId,
-      );
+      const thumbnailObjectKey =
+        this.r2Service.buildSourceImageThumbnailObjectKey(
+          userId,
+          sourceImageId,
+        );
 
       await Promise.all([
         this.r2Service.putObject(objectKey, normalized.data, 'image/webp'),
@@ -855,9 +858,13 @@ export class TryOnService {
       productName: input.product.name,
       sourceImageId: input.sourceImage?.id ?? null,
       sourceImageThumbnailUrl: input.sourceImage
-        ? this.r2Service.createSignedReadUrl(input.sourceImage.thumbnailObjectKey)
+        ? this.r2Service.createSignedReadUrl(
+            input.sourceImage.thumbnailObjectKey,
+          )
         : null,
-      signedResultUrl: this.r2Service.createSignedReadUrl(input.resultObjectKey),
+      signedResultUrl: this.r2Service.createSignedReadUrl(
+        input.resultObjectKey,
+      ),
       createdAt: input.createdAt.toISOString(),
     };
   }
