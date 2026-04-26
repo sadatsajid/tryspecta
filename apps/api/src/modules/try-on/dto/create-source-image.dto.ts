@@ -3,7 +3,8 @@ import { IsString, MaxLength } from 'class-validator';
 
 export class CreateSourceImageDto {
   @ApiProperty({
-    description: 'Temporary R2 object key previously issued by /try-on/upload-url',
+    description:
+      'Temporary R2 object key previously issued by /try-on/upload-url',
   })
   @IsString()
   objectKey!: string;
