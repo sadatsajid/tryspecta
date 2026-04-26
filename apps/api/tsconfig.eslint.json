@@ -10,6 +10,7 @@
     }
   },
   "include": [
+    "prisma.config.ts",
     "src/**/*.ts",
     "test/**/*.ts",
     "../../packages/types/src/**/*.ts",

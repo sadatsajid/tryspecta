@@ -75,6 +75,7 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isHydrated, setIsHydrated] = useState(false);
   const previewInputRef = useRef<HTMLInputElement | null>(null);
   const { data, error: statusError, isLoading } = useTryOnJob(jobId);
 
@@ -92,6 +93,10 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
     return `${selectedFile.name} (${Math.round(selectedFile.size / 1024)} KB)`;
   }, [selectedFile]);
   const canGenerate = consentAccepted && selectedFile && !isSubmitting && !hasActiveJob;
+
+  useEffect(() => {
+    setIsHydrated(true);
+  }, []);
 
   useEffect(() => {
     if (!selectedFile) {
@@ -302,27 +307,31 @@ export function TryOnFlow({ initialJobId, product }: TryOnFlowProps) {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={previewUrl} alt="Selected photo preview" className={styles.previewImage} />
                 ) : (
-                  <div
-                    className={styles.previewEmpty}
-                    role="button"
-                    tabIndex={0}
-                    onClick={openPreviewFilePicker}
-                    onKeyDown={handlePreviewKeyDown}
-                    aria-label="Upload a front-facing photo"
-                  >
-                    <span className={styles.previewIcon} aria-hidden="true">
-                      +
-                    </span>
-                    <span>Upload a front-facing photo</span>
-                    <input
-                      ref={previewInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handlePreviewFileSelected}
-                      disabled={isSubmitting || hasActiveJob}
-                      className={styles.previewInput}
-                    />
-                  </div>
+                  <>
+                    <div
+                      className={styles.previewEmpty}
+                      role={isHydrated ? 'button' : undefined}
+                      tabIndex={isHydrated ? 0 : undefined}
+                      onClick={openPreviewFilePicker}
+                      onKeyDown={handlePreviewKeyDown}
+                      aria-label={isHydrated ? 'Upload a front-facing photo' : undefined}
+                    >
+                      <span className={styles.previewIcon} aria-hidden="true">
+                        +
+                      </span>
+                      <span>Upload a front-facing photo</span>
+                    </div>
+                    {isHydrated ? (
+                      <input
+                        ref={previewInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handlePreviewFileSelected}
+                        disabled={isSubmitting || hasActiveJob}
+                        className={styles.previewInput}
+                      />
+                    ) : null}
+                  </>
                 )}
               </div>
 

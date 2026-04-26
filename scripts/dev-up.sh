@@ -10,8 +10,10 @@ if ! command -v pnpm >/dev/null 2>&1; then
 fi
 
 if [[ -f .env ]]; then
+  set -a
   # shellcheck disable=SC1091
   source .env
+  set +a
   echo "[dev-up] Loaded environment from .env"
 fi
 

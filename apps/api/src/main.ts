@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './init-env';
 
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';

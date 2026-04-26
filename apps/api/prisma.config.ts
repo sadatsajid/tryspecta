@@ -1,5 +1,7 @@
-import 'dotenv/config';
+import { loadDotenv } from './src/bootstrap/load-dotenv';
 import { defineConfig } from 'prisma/config';
+
+loadDotenv(__dirname);
 
 const DEFAULT_DATABASE_URL =
   'postgresql://postgres:postgres@localhost:5432/tryspecta?schema=public';

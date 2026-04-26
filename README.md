@@ -217,6 +217,9 @@ Important env notes:
 - `API_BASE_URL` defaults to `http://localhost:3001` when unset
 - `DEV_INTERNAL_ME_USER_ID` enables local `/api/me` testing against the seeded user
 - `DATABASE_URL` defaults to the local Docker Postgres connection during development
+- `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` are required for virtual try-on photo uploads and result storage
+- `TRYON_PROVIDER` defaults to `gemini`; set `GEMINI_API_KEY` for Gemini or `FAL_API_KEY` plus `FAL_ENDPOINT_URL` for FAL-backed generation
+- `pnpm dev:up` exports root `.env` values to every app process. If you run `apps/api` directly, put API-only values in `apps/api/.env` or export them in that shell.
 
 ## Design Direction
 
