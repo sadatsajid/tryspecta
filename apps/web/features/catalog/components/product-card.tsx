@@ -34,7 +34,12 @@ export function ProductCard({ product }: ProductCardProps) {
           <p className={styles.price}>{formatPrice(product.priceCents, product.currency)}</p>
         </div>
         <p className={styles.description}>{product.description}</p>
-        <p className={styles.category}>{product.category.toUpperCase()}</p>
+        <div className={styles.footer}>
+          <p className={styles.category}>{product.category.toUpperCase()}</p>
+          <Link href={`/products/${product.slug}`} className={styles.detailsLink}>
+            View details
+          </Link>
+        </div>
       </div>
     </article>
   );

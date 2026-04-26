@@ -70,6 +70,37 @@ Provide an async virtual try-on flow with strict validation, render-ready produc
 - Checkout succeeds in production
 - Logging and retention jobs are active
 
+## 1.1 Current Progress
+
+Status date: `2026-04-26`
+
+This section reflects the current repository state, not just the target MVP.
+
+### Delivered in Code
+- Monorepo foundation is in place with `apps/web`, `apps/api`, `apps/worker`, `packages/types`, and `packages/validators`
+- Catalog browsing and product detail pages are implemented
+- Auth.js session-backed login exists and try-on routes are now enforced as logged-in only
+- Product assets can be marked approved and are required for try-on enablement
+- Try-on upload URL creation, server-side validation, generation provider abstraction, and result polling are implemented
+- Private R2-backed storage is implemented for raw uploads, reusable source photos, thumbnails, and generated results
+- Reusable try-on photo memory is implemented for authenticated users
+- Duplicate saved portraits are deduplicated per user by content hash
+- Cached result reuse is implemented for the same user + source photo + product + asset version + provider + prompt version
+- Try-on history page now shows both saved source photos and generated try-on results
+- Cart, checkout, order history, and Stripe integration are implemented
+
+### In Progress / Pending Operationalization
+- Prisma migration for try-on memory exists but still needs to be applied in deployed environments
+- The current try-on job processing path runs inside the API service after job creation; the worker remains scaffolded and ready for migration of async execution
+- Retention and cleanup jobs are still specified but not yet wired into the worker runtime
+- Structured observability and production-grade metrics are still partial
+
+### Not Yet Delivered
+- Guest try-on flow is no longer part of the current direction
+- Webhook-first provider completion with worker-driven delayed polling fallback is still target architecture, not current runtime behavior
+- Internal asset annotation tool is still planned
+- Automated cleanup, user-deletion cleanup, and formal support tooling are still planned
+
 ## 2. Jira / Linear Backlog
 
 ### Epic A: Repository and Infrastructure
@@ -254,6 +285,60 @@ Acceptance:
 
 ## 3. Technical Implementation Spec
 
+### Current Architecture Diagram
+
+```mermaid
+flowchart LR
+    Shopper["Logged-in shopper"]
+    Web["apps/web\nNext.js App Router\nAuth.js + route handlers"]
+    API["apps/api\nNestJS TryOnModule"]
+    R2["Cloudflare R2\nprivate objects + signed URLs"]
+    DB["Postgres\nPrisma models"]
+    Provider["Generation provider\nGemini or FAL"]
+    History["History + saved photos UI"]
+
+    Shopper --> Web
+    Web -->|"internal JWT"| API
+    Web -->|"signed PUT upload"| R2
+    API --> DB
+    API -->|"presigned GET/PUT/DELETE"| R2
+    API --> Provider
+    API -->|"signed read URLs"| Web
+    Web --> History
+
+    subgraph Persistence["Current try-on persistence"]
+      DB --> Source["TryOnSourceImage\nreusable portrait"]
+      DB --> Job["TryOnJob\nin-flight orchestration"]
+      DB --> Result["TryOnResult\ngenerated output + cache key"]
+    end
+```
+
+### Target Architecture Diagram
+
+```mermaid
+flowchart LR
+    Browser["Browser"]
+    Web["apps/web\nNext.js"]
+    API["apps/api\nNestJS"]
+    Worker["apps/worker\nBullMQ processors"]
+    Redis["Redis queue"]
+    Postgres["Postgres"]
+    R2["Cloudflare R2"]
+    Provider["Generation provider"]
+    Webhook["Provider webhook"]
+
+    Browser --> Web
+    Web --> API
+    Web --> R2
+    API --> Postgres
+    API --> Redis
+    Worker --> Redis
+    Worker --> Provider
+    Worker --> R2
+    Worker --> Postgres
+    Webhook --> API
+```
+
 ### Repo Layout
 - `apps/web`: Next.js storefront, internal tools, Auth.js, route handlers, server actions
 - `apps/api`: NestJS HTTP API, validation, catalog, orders, webhooks
@@ -265,6 +350,7 @@ Acceptance:
 ### Request Pattern
 - Browser -> Next.js only
 - Next.js server -> NestJS with short-lived internal JWT
+- Direct browser upload to R2 is allowed only through short-lived signed URLs issued by NestJS via Next.js route handlers
 - NestJS trusts only internal tokens or public webhook routes
 
 ### Core Modules
@@ -272,19 +358,18 @@ Acceptance:
 **Web**
 - Catalog pages
 - PDP
-- Try-on modal/flow
+- Try-on flow with reusable saved photos
+- History page for saved photos and generated try-ons
 - Account pages
 - Internal asset annotation page
 - Cart and checkout
 
 **API**
 - CatalogModule
-- AssetModule
+- ProductAssetsModule
 - TryOnModule
-- ValidationModule
 - OrdersModule
-- WebhookModule
-- InternalAuthModule
+- AuthModule
 
 **Worker**
 - Submit provider jobs
@@ -295,42 +380,57 @@ Acceptance:
 ### Core Tables
 - `users`
 - `products`
-- `product_variants`
 - `product_images`
-- `product_variant_assets`
+- `product_assets`
 - `try_on_jobs`
+- `try_on_source_images`
+- `try_on_results`
 - `orders`
 - `order_items`
 
-### Key Endpoints
+### Key API Endpoints
 - `GET /products`
 - `GET /products/:slug`
-- `PATCH /internal/assets/:variantId`
+- `POST /try-on/upload-url`
+- `POST /try-on/source-images`
+- `GET /try-on/source-images`
+- `PATCH /try-on/source-images/:id/default`
+- `DELETE /try-on/source-images/:id`
 - `POST /try-on/initiate`
-- `GET /try-on/jobs/:id`
-- `POST /webhooks/try-on-result`
-- `POST /checkout/intent`
+- `GET /try-on/:id`
+- `GET /try-on/results`
+- `DELETE /try-on/results/:id`
+- `POST /checkout/preview/from-cart`
+- `POST /checkout/preview/buy-now`
+- `POST /checkout/session/from-cart`
+- `POST /checkout/session/buy-now`
 - `POST /webhooks/stripe`
-- `GET /try-on/history`
+
+### Key Web Routes
+- `GET /products`
+- `GET /products/:slug`
+- `GET /products/:slug/try-on`
+- `GET /history`
 
 ### Try-On Flow
-1. User opens try-on flow and consents
-2. Client validates and compresses image
-3. Next.js route handler forwards to NestJS
-4. NestJS enforces rate limit and parser size limit
-5. NestJS validates file bytes, dimensions, moderation, and face count
-6. If valid, create `try_on_job` with idempotency key
-7. Enqueue provider submission job
-8. Worker submits to provider and stores `external_job_id`
-9. Webhook or delayed retry completes job
-10. Result is copied to R2 and status becomes `done`
-11. Frontend polls until result is available
+1. Logged-in user opens the product try-on page
+2. User chooses an existing saved portrait or uploads a new one
+3. Client validates file type, dimensions, size, and face count when supported
+4. Next.js requests a signed upload URL from NestJS and uploads the raw file to R2
+5. NestJS normalizes the image, generates thumbnail variants, deduplicates by user + content hash, and creates `try_on_source_image`
+6. Frontend calls `POST /try-on/initiate` with `sourceImageId`
+7. NestJS checks for an existing `try_on_result` cache hit for the same source photo + product + asset version + provider + prompt version
+8. On cache hit, NestJS returns the saved result immediately with signed URLs
+9. On cache miss, NestJS creates `try_on_job`, decrements credits, and starts generation
+10. API loads the normalized source photo and approved product asset, calls the provider, writes the generated result to R2, and stores `try_on_result`
+11. Frontend polls `GET /try-on/:id` until the result is available
+12. History surfaces both reusable portraits and generated try-on results
 
 ### Idempotency Rules
-- Try-on initiation keyed by `X-Idempotency-Key`
-- Provider completion keyed by `external_job_id`
+- Saved portraits are deduplicated by `userId + contentHash`
+- Cached generated results are deduplicated by `userId + cacheKey`
+- Try-on initiation is effectively idempotent at the result layer because identical inputs return the same saved result
 - Stripe keyed by `stripe_event_id`
-- Guest migration is repeat-safe by query design
 
 ### Security Rules
 - No public raw asset URLs
@@ -338,19 +438,19 @@ Acceptance:
 - Internal annotation routes protected
 - Public webhooks signature-verified
 - Consent required server-side
-- Rate limit on upload endpoint
-- Parser-enforced 4.5MB max
+- Try-on requires authenticated user context
 - Magic-byte file validation required
+- Saved portraits and generated results remain private in R2
 
 ### Observability
 Log these events:
 - `try_on.initiated`
+- `try_on.source_image_saved`
+- `try_on.cache_hit`
 - `try_on.validation_failed`
-- `try_on.queued`
-- `try_on.provider_submitted`
+- `try_on.provider_started`
 - `try_on.completed`
 - `try_on.failed`
-- `try_on.queue_wait_ms`
 - `try_on.provider_latency_ms`
 - `render_success_by_sku`
 
@@ -380,8 +480,8 @@ Log these events:
 
 ### Retention Jobs
 - Delete raw uploads after 48h
-- Delete guest uploads after 24h if unclaimed
-- Delete results after 30d
+- Reusable saved portraits currently persist until user deletion
+- Delete results after 30d once automated retention is wired
 - Run user-deletion cleanup asynchronously
 
 ### Manual Support Playbook
@@ -400,3 +500,22 @@ Log these events:
 - `M5`: history
 - `M6`: cart and checkout
 - `M7`: observability, retention, polish
+
+## 6. Milestone Status Snapshot
+
+- `M0`: done
+- `M1`: partially done
+  Product catalog and asset approval data exist, but internal annotation tooling is still pending.
+- `M2`: mostly done in API-first form
+  Validation, private storage, provider abstraction, reusable source images, and result caching exist.
+  Worker-based async execution is still pending.
+- `M3`: mostly done
+  Logged-in try-on flow, upload, reuse, polling, and cached-result reuse are implemented.
+- `M4`: partially done
+  Credentials auth and protected routes exist. Google auth and broader account flows are still pending.
+- `M5`: done for core experience
+  History page now includes saved portraits and generated try-on results.
+- `M6`: mostly done
+  Cart, checkout, Stripe flow, and orders are implemented.
+- `M7`: pending
+  Cleanup jobs, structured metrics, and production polish remain open.

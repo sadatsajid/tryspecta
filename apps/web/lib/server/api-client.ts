@@ -1,5 +1,11 @@
 import 'server-only';
 
+import {
+  apiFetchLogger,
+  bodyInitForLog,
+  isApiFetchDebugEnabled,
+  normalizeForLog,
+} from './api-fetch-logger';
 import { getOrSetGuestId } from './guest-cookie';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:3001';
@@ -12,6 +18,16 @@ export class ApiRequestError extends Error {
   ) {
     super(resolveApiErrorMessage(status, body));
     this.name = 'ApiRequestError';
+  }
+}
+
+export class ApiConnectionError extends Error {
+  constructor(public readonly url: string, options?: ErrorOptions) {
+    super(
+      `Failed to reach the API at ${url}. Make sure the backend is running and API_BASE_URL is correct.`,
+      options,
+    );
+    this.name = 'ApiConnectionError';
   }
 }
 
@@ -107,8 +123,21 @@ export async function apiRequest(
     ? DEV_FETCH_RETRY_DELAYS_MS
     : [];
 
+  const logApi = isApiFetchDebugEnabled();
+  const method = (options.method ?? 'GET').toUpperCase();
+
   for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
     try {
+      if (logApi && attempt === 0) {
+        apiFetchLogger.debug({
+          event: 'api_request',
+          method,
+          path,
+          url,
+          body: bodyInitForLog(options.body),
+        });
+      }
+
       const response = await fetch(url, {
         ...options,
         headers,
@@ -117,7 +146,27 @@ export async function apiRequest(
 
       if (!response.ok) {
         const body = await response.text();
+        if (logApi) {
+          apiFetchLogger.debug({
+            event: 'api_response_error',
+            method,
+            path,
+            status: response.status,
+            body: normalizeForLog(body),
+          });
+        }
         throw new ApiRequestError(response.status, body);
+      }
+
+      if (logApi) {
+        const snapshot = await response.clone().text();
+        apiFetchLogger.debug({
+          event: 'api_response',
+          method,
+          path,
+          status: response.status,
+          body: normalizeForLog(snapshot),
+        });
       }
 
       return response;
@@ -129,6 +178,10 @@ export async function apiRequest(
         error instanceof ApiRequestError ||
         !isConnectionRefusedError(error)
       ) {
+        if (isConnectionRefusedError(error)) {
+          throw new ApiConnectionError(url, { cause: error });
+        }
+
         throw error;
       }
 

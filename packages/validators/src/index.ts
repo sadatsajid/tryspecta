@@ -268,6 +268,143 @@ export const ForgotPasswordResponseSchema = z.object({
   devResetToken: z.string().min(1).optional()
 });
 
+export const AssetQaStatusSchema = z.enum(['draft', 'approved', 'disabled']);
+
+export const TryOnStatusSchema = z.enum([
+  'pending',
+  'processing',
+  'done',
+  'failed',
+  'rejected'
+]);
+
+export const ProductAssetSummarySchema = z.object({
+  id: z.uuid(),
+  productId: z.uuid(),
+  productSlug: z.string().min(1),
+  productName: z.string().min(1),
+  qaStatus: AssetQaStatusSchema,
+  overlayUrl: z.url(),
+  notes: z.string().nullable(),
+  updatedAt: z.string()
+});
+
+export const CreateTryOnUploadUrlRequestSchema = z.object({
+  mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  fileName: z.string().trim().min(1).max(255).optional()
+});
+
+export const CreateTryOnUploadUrlResponseSchema = z.object({
+  objectKey: z.string().min(1),
+  uploadUrl: z.url(),
+  uploadMethod: z.literal('PUT'),
+  headers: z.record(z.string(), z.string())
+});
+
+export const CreateTryOnSourceImageRequestSchema = z.object({
+  objectKey: z.string().min(1),
+  consentVersion: z.string().trim().min(1).max(64)
+});
+
+export const TryOnSourceImageSummarySchema = z.object({
+  id: z.uuid(),
+  signedImageUrl: z.url(),
+  signedThumbnailUrl: z.url(),
+  width: z.int().min(1),
+  height: z.int().min(1),
+  sizeBytes: z.int().min(1),
+  isDefault: z.boolean(),
+  lastUsedAt: z.string(),
+  createdAt: z.string()
+});
+
+export const CreateTryOnSourceImageResponseSchema = z.object({
+  sourceImage: TryOnSourceImageSummarySchema,
+  deduplicated: z.boolean()
+});
+
+export const TryOnSourceImagesResponseSchema = z.object({
+  items: z.array(TryOnSourceImageSummarySchema)
+});
+
+export const SetTryOnSourceImageDefaultResponseSchema = z.object({
+  sourceImage: TryOnSourceImageSummarySchema
+});
+
+export const DeleteTryOnSourceImageResponseSchema = z.object({
+  deleted: z.literal(true)
+});
+
+export const TryOnResultSummarySchema = z.object({
+  id: z.uuid(),
+  productId: z.uuid(),
+  productSlug: z.string().min(1),
+  productName: z.string().min(1),
+  sourceImageId: z.uuid().nullable(),
+  sourceImageThumbnailUrl: z.url().nullable(),
+  signedResultUrl: z.url(),
+  createdAt: z.string()
+});
+
+export const TryOnResultsResponseSchema = z.object({
+  items: z.array(TryOnResultSummarySchema)
+});
+
+export const DeleteTryOnResultResponseSchema = z.object({
+  deleted: z.literal(true)
+});
+
+export const InitiateTryOnRequestSchema = z.object({
+  sourceImageId: z.uuid(),
+  productId: z.uuid(),
+  consentVersion: z.string().trim().min(1).max(64)
+});
+
+export const InitiateTryOnResponseSchema = z.object({
+  jobId: z.uuid().nullable(),
+  status: TryOnStatusSchema,
+  creditsRemaining: z.int().min(0),
+  cachedResult: TryOnResultSummarySchema.nullable()
+});
+
+export const TryOnJobSummarySchema = z.object({
+  id: z.uuid(),
+  productId: z.uuid(),
+  productSlug: z.string().min(1),
+  productName: z.string().min(1),
+  sourceImageId: z.uuid().nullable(),
+  status: TryOnStatusSchema,
+  failureReason: z.string().nullable(),
+  signedResultUrl: z.url().nullable(),
+  providerName: z.string().min(1),
+  providerLatencyMs: z.int().min(0).nullable(),
+  createdAt: z.string(),
+  startedAt: z.string().nullable(),
+  completedAt: z.string().nullable(),
+  creditsRemaining: z.int().min(0)
+});
+
+export const TryOnJobResponseSchema = z.object({
+  job: TryOnJobSummarySchema
+});
+
+export const SavedTryOnSummarySchema = z.object({
+  id: z.uuid(),
+  productId: z.uuid(),
+  productSlug: z.string().min(1),
+  productName: z.string().min(1),
+  signedResultUrl: z.url(),
+  createdAt: z.string()
+});
+
+export const SavedTryOnsResponseSchema = z.object({
+  items: z.array(SavedTryOnSummarySchema)
+});
+
+export const SaveTryOnResponseSchema = z.object({
+  savedTryOn: SavedTryOnSummarySchema
+});
+
 export const ResetPasswordRequestSchema = z.object({
   token: z.string().min(1),
   password: PasswordSchema

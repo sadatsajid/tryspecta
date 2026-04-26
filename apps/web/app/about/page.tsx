@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { MarketingFooter } from "@/components/landing/marketing-footer";
 import { MarketingHeader } from "@/components/landing/marketing-header";
 import styles from "./about.module.css";
 
 export const metadata: Metadata = {
-  title: "About us",
+  title: "About TrySpecta",
   description:
-    "Virtual try-on for glasses: browse frames, upload a selfie with consent, and shop with private, validated previews.",
+    "We built the end of the trip to the store. See yourself in any frame, before you ever wear it.",
 };
 
 /** Unsplash sources — eyewear & lifestyle (see unsplash.com/license). */
@@ -29,11 +30,51 @@ const HERO_COLLAGE = [
   },
 ] as const;
 
+const VALUES = [
+  {
+    title: "Try it first.",
+    body: "Every buying decision about eyewear should start with seeing yourself wearing the frame — not hoping for the best when the box arrives.",
+  },
+  {
+    title: "Your face. Your data.",
+    body: "Your photo is private by design. No public links. No indefinite storage. Controlled access from the moment you upload to the moment you're done.",
+  },
+  {
+    title: "Honest technology.",
+    body: "No live AR gimmicks. No smoke and mirrors. Just a believable, high-quality preview that earns your trust before you spend your money.",
+  },
+] as const;
+
+const HOW_IT_WORKS = [
+  {
+    step: "01",
+    title: "Consent",
+    body: "You agree how your photo is used before anything leaves your device. Transparency first — always.",
+  },
+  {
+    step: "02",
+    title: "Upload",
+    body: "Fast pre-validation in the browser. Server-side checks for size, format, and quality. Your time isn't wasted on bad inputs.",
+  },
+  {
+    step: "03",
+    title: "Generate",
+    body: "Your preview is prepared asynchronously — the site stays fast while AI does the work. Try-on only activates when quality is confirmed.",
+  },
+  {
+    step: "04",
+    title: "Decide",
+    body: "View the result. Compare past try-ons if you're signed in. Add to cart when it feels right. Not before.",
+  },
+] as const;
+
 export default function AboutPage() {
   return (
     <div className={styles.page}>
       <MarketingHeader aboutPage />
       <main className={styles.main} id="main-content">
+
+        {/* ── Hero ──────────────────────────────────────────────── */}
         <section className={styles.hero} aria-labelledby="about-hero-title">
           <div className={styles.heroVisual}>
             <div className={styles.collageInner}>
@@ -55,128 +96,120 @@ export default function AboutPage() {
             </div>
           </div>
           <div className={styles.heroCopy}>
+            <p className={styles.heroEyebrow}>About TrySpecta</p>
             <h1 id="about-hero-title" className={styles.heroTitle}>
-              About Us
+              We asked a simple question.
             </h1>
             <p className={styles.heroBody}>
-              Upgrade your vision with stylish, high-quality eyeglasses—and see
-              them on your face before you commit. TrySpecta is a{" "}
-              <strong>glasses-first</strong> store built around virtual try-on:
-              upload a selfie, get a believable preview when a frame supports it,
-              then move to cart when you&apos;re ready—without guessing from
-              product shots alone.
+              How will this look on me? It sounds small. But for anyone who has
+              ever left an optical store unsure — or bought online and hoped for
+              the best — it&apos;s everything. We made sure you&apos;d never
+              have to guess again.
             </p>
           </div>
         </section>
 
-        <div className={styles.proseStack}>
-          <section
-            className={styles.proseBlock}
-            id="our-story"
-            aria-labelledby="our-story-heading"
-          >
-            <h2 id="our-story-heading" className={styles.proseTitle}>
-              Why TrySpecta exists
-            </h2>
-            <div className={styles.proseBody}>
+        {/* ── Origin (dark) ─────────────────────────────────────── */}
+        <section className={styles.origin} aria-labelledby="origin-heading">
+          <div className={styles.originInner}>
+            <p className={styles.originQuote}>
+              &ldquo;For a hundred years, choosing glasses meant going
+              somewhere.&rdquo;
+            </p>
+            <div className={styles.originBody}>
+              <h2 id="origin-heading" className={styles.originTitle}>
+                Why we built this.
+              </h2>
               <p>
-                Static catalog photos rarely answer what online shoppers actually
-                ask: <em>how will this look on me?</em> Our goal is to reduce that
-                hesitation with a believable virtual try-on path—so you can
-                compare frames, preview results, and convert when it feels right.
+                Static product photos never answer the question shoppers
+                actually ask. A store visit costs a Saturday and ends with a
+                decision you&apos;re 60% confident in.
               </p>
               <p>
-                Phase 1 is intentionally focused: <strong>glasses only</strong>,
-                with catalog and product pages, variant selection, and try-on where
-                assets are ready—plus cart and checkout when you&apos;re sold on a
-                pair.
+                We set out to build something different — a glasses-first store
+                where the mirror comes to you. Where try-on is the core product,
+                not a feature bolted on at the end.
               </p>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section
-            className={styles.proseBlock}
-            id="how-try-on-works"
-            aria-labelledby="how-try-on-heading"
-          >
-            <h2 id="how-try-on-heading" className={styles.proseTitle}>
-              How virtual try-on works
+        {/* ── Values ────────────────────────────────────────────── */}
+        <section className={styles.values} aria-labelledby="values-heading">
+          <div className={styles.valuesInner}>
+            <p className={styles.valuesSectionEyebrow}>What we stand for</p>
+            <h2 id="values-heading" className={styles.valuesSectionTitle}>
+              Three things we&apos;ll never compromise.
             </h2>
-            <div className={styles.proseBody}>
-              <p>
-                Try-on runs as an <strong>asynchronous</strong> job—so the site
-                stays responsive while your preview is prepared. You&apos;ll see
-                clear states from consent and upload through validation,
-                generation, and done—or a plain-spoken message if something
-                doesn&apos;t pass.
-              </p>
+            <div className={styles.valuesGrid}>
+              {VALUES.map((v) => (
+                <div key={v.title} className={styles.valueCard}>
+                  <h3 className={styles.valueTitle}>{v.title}</h3>
+                  <p className={styles.valueBody}>{v.body}</p>
+                </div>
+              ))}
             </div>
-            <ol className={styles.proseList}>
-              <li>
-                <strong>Consent</strong> — you agree how your photo is used before
-                anything is sent.
-              </li>
-              <li>
-                <strong>Upload &amp; checks</strong> — the browser does fast
-                pre-validation; the server enforces size, format, moderation, and
-                sensible face checks so bad inputs don&apos;t waste your time.
-              </li>
-              <li>
-                <strong>Queue &amp; generate</strong> — eligible frames use
-                render-ready assets; try-on only turns on when quality is
-                approved.
-              </li>
-              <li>
-                <strong>Result &amp; next steps</strong> — view your preview, add
-                to cart, and check out—returning shoppers can compare past try-ons
-                when signed in.
-              </li>
-            </ol>
-          </section>
+          </div>
+        </section>
 
-          <section
-            className={styles.proseBlock}
-            id="privacy-trust"
-            aria-labelledby="privacy-heading"
-          >
-            <h2 id="privacy-heading" className={styles.proseTitle}>
-              Privacy and trust
+        {/* ── How It Works ──────────────────────────────────────── */}
+        <section className={styles.process} aria-labelledby="process-heading">
+          <div className={styles.processInner}>
+            <p className={styles.processSectionEyebrow}>How it works</p>
+            <h2 id="process-heading" className={styles.processSectionTitle}>
+              From selfie to certainty.
+              <br />
+              <span className={styles.processTitleAccent}>
+                In four steps.
+              </span>
             </h2>
-            <div className={styles.proseBody}>
-              <p>
-                Your images are treated as <strong>private</strong>—not public
-                hotlinks. Access to try-on output is designed around short-lived,
-                controlled links, with retention and cleanup as part of the
-                product—not an afterthought.
-              </p>
-              <p>
-                Guests can explore try-on where available; creating an account
-                helps attach history when you&apos;re ready—without losing the
-                frictionless first visit.
-              </p>
+            <div className={styles.stepsGrid}>
+              {HOW_IT_WORKS.map((s) => (
+                <div key={s.step} className={styles.stepCard}>
+                  <span className={styles.stepNumber}>{s.step}</span>
+                  <h3 className={styles.stepTitle}>{s.title}</h3>
+                  <p className={styles.stepBody}>{s.body}</p>
+                </div>
+              ))}
             </div>
-          </section>
+          </div>
+        </section>
 
-          <section
-            className={styles.proseBlock}
-            id="whats-in-scope"
-            aria-labelledby="scope-heading"
-          >
-            <h2 id="scope-heading" className={styles.proseTitle}>
-              What we&apos;re focused on first
+        {/* ── Privacy ───────────────────────────────────────────── */}
+        <section className={styles.privacy} aria-labelledby="privacy-heading">
+          <div className={styles.privacyInner}>
+            <p className={styles.privacyEyebrow}>Privacy</p>
+            <h2 id="privacy-heading" className={styles.privacyTitle}>
+              Your photo is not a product.
             </h2>
-            <div className={styles.proseBody}>
-              <p>
-                We&apos;re investing in photo-based try-on in the browser—not live
-                AR or webcam gimmicks—so quality and reliability come first. That
-                focus lets us tune validation, provider handoff, and the path
-                from preview to purchase end to end.
-              </p>
-            </div>
-          </section>
-        </div>
+            <p className={styles.privacyBody}>
+              Access to try-on output is controlled through short-lived links.
+              Retention and cleanup are part of the product — not an
+              afterthought. Guests can explore try-on freely; an account attaches
+              history when you want it, without a forced wall on the first visit.
+            </p>
+          </div>
+        </section>
+
+        {/* ── Mission CTA ───────────────────────────────────────── */}
+        <section className={styles.mission} aria-labelledby="mission-heading">
+          <div className={styles.missionInner}>
+            <h2 id="mission-heading" className={styles.missionTitle}>
+              The end of the trip to the store.
+            </h2>
+            <p className={styles.missionBody}>
+              That&apos;s what we&apos;re building. Not just a better try-on
+              widget. A fundamentally different way to buy eyewear — one where
+              the decision belongs to you, made in your own time, in your own
+              light, on your own face.
+            </p>
+            <Link href="/products" className={styles.missionCta}>
+              See it for yourself <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        </section>
+
       </main>
-
       <MarketingFooter aboutPage />
     </div>
   );

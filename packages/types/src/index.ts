@@ -260,6 +260,142 @@ export interface ForgotPasswordResponse {
   devResetToken?: string;
 }
 
+export type AssetQaStatus = 'draft' | 'approved' | 'disabled';
+
+export type TryOnStatus =
+  | 'pending'
+  | 'processing'
+  | 'done'
+  | 'failed'
+  | 'rejected';
+
+export interface ProductAssetSummary {
+  id: string;
+  productId: string;
+  productSlug: string;
+  productName: string;
+  qaStatus: AssetQaStatus;
+  overlayUrl: string;
+  notes: string | null;
+  updatedAt: string;
+}
+
+export interface CreateTryOnUploadUrlRequest {
+  mimeType: string;
+  fileName?: string;
+}
+
+export interface CreateTryOnUploadUrlResponse {
+  objectKey: string;
+  uploadUrl: string;
+  uploadMethod: 'PUT';
+  headers: Record<string, string>;
+}
+
+export interface CreateTryOnSourceImageRequest {
+  objectKey: string;
+  consentVersion: string;
+}
+
+export interface TryOnSourceImageSummary {
+  id: string;
+  signedImageUrl: string;
+  signedThumbnailUrl: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  isDefault: boolean;
+  lastUsedAt: string;
+  createdAt: string;
+}
+
+export interface CreateTryOnSourceImageResponse {
+  sourceImage: TryOnSourceImageSummary;
+  deduplicated: boolean;
+}
+
+export interface TryOnSourceImagesResponse {
+  items: TryOnSourceImageSummary[];
+}
+
+export interface SetTryOnSourceImageDefaultResponse {
+  sourceImage: TryOnSourceImageSummary;
+}
+
+export interface DeleteTryOnSourceImageResponse {
+  deleted: true;
+}
+
+export interface TryOnResultSummary {
+  id: string;
+  productId: string;
+  productSlug: string;
+  productName: string;
+  sourceImageId: string | null;
+  sourceImageThumbnailUrl: string | null;
+  signedResultUrl: string;
+  createdAt: string;
+}
+
+export interface TryOnResultsResponse {
+  items: TryOnResultSummary[];
+}
+
+export interface DeleteTryOnResultResponse {
+  deleted: true;
+}
+
+export interface InitiateTryOnRequest {
+  sourceImageId: string;
+  productId: string;
+  consentVersion: string;
+}
+
+export interface InitiateTryOnResponse {
+  jobId: string | null;
+  status: TryOnStatus;
+  creditsRemaining: number;
+  cachedResult: TryOnResultSummary | null;
+}
+
+export interface TryOnJobSummary {
+  id: string;
+  productId: string;
+  productSlug: string;
+  productName: string;
+  sourceImageId: string | null;
+  status: TryOnStatus;
+  failureReason: string | null;
+  signedResultUrl: string | null;
+  providerName: string;
+  providerLatencyMs: number | null;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  creditsRemaining: number;
+}
+
+export interface TryOnJobResponse {
+  job: TryOnJobSummary;
+}
+
+export interface SavedTryOnSummary {
+  id: string;
+  productId: string;
+  productSlug: string;
+  productName: string;
+  signedResultUrl: string;
+  createdAt: string;
+}
+
+export interface SavedTryOnsResponse {
+  items: SavedTryOnSummary[];
+}
+
+export interface SaveTryOnResponse {
+  savedTryOn: SavedTryOnSummary;
+}
+
 export interface ResetPasswordRequest {
   token: string;
   password: string;

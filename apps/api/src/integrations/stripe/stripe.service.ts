@@ -9,7 +9,7 @@ export interface StripeCheckoutLineItemInput {
   quantity: number;
 }
 
-export interface StripeShippingOptionInput {
+interface StripeShippingOptionInput {
   label: string;
   amountCents: number;
   currency: string;
