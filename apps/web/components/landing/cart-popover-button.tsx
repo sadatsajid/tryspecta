@@ -3,7 +3,9 @@
 import type { CartItem } from '@repo/types';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { clearCartAction } from '@/features/cart/server/actions';
 import styles from './marketing-header.module.css';
 
 type CartPopoverButtonProps = {
@@ -43,7 +45,10 @@ export function CartPopoverButton({
   totalItems,
 }: CartPopoverButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isClearing, startClearCartTransition] = useTransition();
+  const router = useRouter();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const hasItems = items.length > 0;
 
   useEffect(() => {
     if (!isOpen) {
@@ -70,6 +75,14 @@ export function CartPopoverButton({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [isOpen]);
+
+  function handleClearCart() {
+    startClearCartTransition(async () => {
+      await clearCartAction();
+      setIsOpen(false);
+      router.refresh();
+    });
+  }
 
   return (
     <div className={styles.cartPopoverRoot} ref={rootRef}>
@@ -102,13 +115,16 @@ export function CartPopoverButton({
                 {totalItems} item{totalItems === 1 ? '' : 's'}
               </p>
             </div>
-            <Link
-              href="/cart"
-              className={styles.cartPopoverHeaderLink}
-              onClick={() => setIsOpen(false)}
-            >
-              View cart
-            </Link>
+            {hasItems ? (
+              <button
+                type="button"
+                className={styles.cartPopoverHeaderLink}
+                onClick={handleClearCart}
+                disabled={isClearing}
+              >
+                {isClearing ? 'Clearing...' : 'Clear cart'}
+              </button>
+            ) : null}
           </div>
 
           {items.length === 0 ? (

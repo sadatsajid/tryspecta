@@ -74,6 +74,15 @@ export async function removeCartItem(itemId: string): Promise<CartResponse> {
   return CartResponseSchema.parse(payload);
 }
 
+export async function clearCart(): Promise<CartResponse> {
+  const response = await apiRequest('/cart/items', {
+    method: 'DELETE',
+    includeGuestId: true
+  });
+  const payload: unknown = await response.json();
+  return CartResponseSchema.parse(payload);
+}
+
 export async function buyNow(
   productId: string,
   quantity: number

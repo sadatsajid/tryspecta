@@ -10,7 +10,7 @@
 
 .button {
   width: 100%;
-  min-height: 48px;
+  min-height: 50px;
   border-radius: 999px;
   padding: 0 18px;
   font-family: inherit;
@@ -18,7 +18,16 @@
   font-weight: 800;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.button:hover,
+.button:focus-visible {
+  transform: translateY(-1px);
 }
 
 .primary {
@@ -40,6 +49,7 @@
 .secondary:hover,
 .secondary:focus-visible {
   border-color: #171717;
+  background: #fbfaf7;
 }
 
 @media (max-width: 520px) {
