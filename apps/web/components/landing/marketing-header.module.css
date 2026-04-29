@@ -143,9 +143,18 @@
 }
 
 .cartPopoverHeaderLink {
+  padding: 0;
+  border: none;
+  background: transparent;
   font-size: 12px;
   font-weight: 600;
-  color: #171717;
+  color: #8f2f26;
+  cursor: pointer;
+}
+
+.cartPopoverHeaderLink:disabled {
+  color: #9f9a93;
+  cursor: wait;
 }
 
 .cartPopoverItems {

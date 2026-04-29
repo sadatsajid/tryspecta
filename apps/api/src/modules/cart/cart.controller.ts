@@ -74,6 +74,18 @@ export class CartController {
     );
   }
 
+  @Delete('items')
+  @ApiOperation({ summary: 'Remove all line items' })
+  @ApiOkResponse({
+    description: 'Updated cart',
+    type: CartResponseSwaggerDto,
+  })
+  async clearItems(
+    @Headers('x-guest-id') guestId: string,
+  ): Promise<CartResponse> {
+    return CartResponseSchema.parse(await this.cartService.clearItems(guestId));
+  }
+
   @Delete('items/:itemId')
   @ApiOperation({ summary: 'Remove a line item' })
   @ApiParam({ name: 'itemId', format: 'uuid' })

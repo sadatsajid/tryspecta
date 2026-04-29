@@ -3,7 +3,12 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getCurrentSessionUserId } from '@/features/auth/server/session';
-import { addToCart, removeCartItem, updateCartItem } from './cart-api';
+import {
+  addToCart,
+  clearCart,
+  removeCartItem,
+  updateCartItem,
+} from './cart-api';
 
 function parseQuantity(value: FormDataEntryValue | null): number {
   const quantity = Number(value ?? 1);
@@ -90,6 +95,12 @@ export async function removeCartItemAction(formData: FormData): Promise<void> {
   }
 
   await removeCartItem(itemId);
+  revalidatePath('/cart');
+  revalidatePath('/checkout');
+}
+
+export async function clearCartAction(): Promise<void> {
+  await clearCart();
   revalidatePath('/cart');
   revalidatePath('/checkout');
 }

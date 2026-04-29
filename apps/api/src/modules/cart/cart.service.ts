@@ -224,6 +224,16 @@ export class CartService {
     return this.getCart(guestId);
   }
 
+  async clearItems(guestId: string): Promise<CartResponse> {
+    const cart = await this.findOrCreateActiveGuestCart(guestId);
+
+    await this.prisma.cartItem.deleteMany({
+      where: { cartId: cart.id },
+    });
+
+    return this.getCart(guestId);
+  }
+
   async buyNow(
     guestId: string,
     productId: string,
