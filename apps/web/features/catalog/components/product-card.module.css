@@ -75,7 +75,7 @@
 }
 
 .detailsLink {
-  color: #0066cc;
+  color: var(--accent);
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;

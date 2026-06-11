@@ -467,7 +467,7 @@ export class CheckoutService {
     }
 
     return {
-      id: `buy-now-${product.id}`,
+      id: product.id,
       productId: product.id,
       slug: product.slug,
       name: product.name,

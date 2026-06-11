@@ -17,7 +17,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 36px;
-  color: #0066cc;
+  color: var(--accent);
   font-size: 14px;
   font-weight: 700;
 }
@@ -301,7 +301,7 @@
   min-height: 50px;
   border-radius: 999px;
   padding: 0 20px;
-  background: #0066cc;
+  background: var(--accent);
   color: #ffffff;
   font-size: 14px;
   font-weight: 700;
@@ -312,7 +312,7 @@
 
 .tryOnLink:hover,
 .tryOnLink:focus-visible {
-  background: #0057ad;
+  background: var(--accent-hover);
   transform: translateY(-1px);
 }
 

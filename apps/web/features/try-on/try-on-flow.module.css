@@ -9,7 +9,7 @@
   align-items: center;
   width: fit-content;
   min-height: 36px;
-  color: #0066cc;
+  color: var(--accent);
   font-size: 14px;
   font-weight: 700;
 }
@@ -247,8 +247,8 @@
 }
 
 .savedPhotoButtonActive {
-  border-color: #0066cc;
-  box-shadow: 0 0 0 1px rgba(0, 102, 204, 0.12);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-ring);
 }
 
 .savedPhotoThumb {
@@ -334,14 +334,14 @@
 
 .primaryButton {
   border: none;
-  background: #0066cc;
+  background: var(--accent);
   color: #ffffff;
   cursor: pointer;
 }
 
 .primaryButton:hover,
 .primaryButton:focus-visible {
-  background: #0057ad;
+  background: var(--accent-hover);
 }
 
 .primaryButton:disabled {
@@ -362,7 +362,7 @@
 }
 
 .inlineLink {
-  color: #0066cc;
+  color: var(--accent);
   width: fit-content;
 }
 
@@ -414,8 +414,8 @@
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  border: 4px solid rgba(0, 102, 204, 0.15);
-  border-top-color: #0066cc;
+  border: 4px solid var(--accent-ring);
+  border-top-color: var(--accent);
   animation: spin 1s linear infinite;
 }
 

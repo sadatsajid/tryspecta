@@ -4,50 +4,60 @@ TrySpecta is a PNPM + Turbo monorepo for a glasses-first ecommerce experience wi
 
 The repository is organized around runtime boundaries:
 
-- `apps/web` owns the browser-facing storefront and marketing/auth flows
+- `apps/web` owns the browser-facing storefront, auth flows, and the BFF layer in front of the API
 - `apps/api` owns HTTP API behavior and backend orchestration
 - `apps/worker` owns async/background processing
 - `packages/types` owns shared TypeScript contracts
 - `packages/validators` owns shared runtime validation
 
-The long-term product direction is described in [smart-eyewear-tryon-mvp-spec.md](/Users/asifsadat/Desktop/Sadat/Personal/Projects/tryspecta/smart-eyewear-tryon-mvp-spec.md). The current codebase is an early foundation, so this README distinguishes between implemented functionality and planned scope.
+The product direction is described in [smart-eyewear-tryon-mvp-spec.md](smart-eyewear-tryon-mvp-spec.md). Most of the Phase 1 scope is implemented; this README distinguishes what runs today from what is still pending.
 
 ## Current Status
 
-What exists today:
+Implemented today:
 
-- A Next.js 16 App Router marketing site in `apps/web`
-- Styled routes for home, about, brands, glass categories, sign up, log in, forgot password, and reset password
-- Shared branding, marketing navigation, and auth form components
-- A NestJS API in `apps/api` with a typed `GET /health` endpoint
-- A starter worker process in `apps/worker`
-- Shared `HealthResponse` contract and Zod validator in workspace packages
-- Local Postgres and Redis services via Docker Compose
+- Catalog browsing and product detail pages backed by real product data (Prisma/Postgres)
+- Auth.js (NextAuth) session-backed signup, email verification, login, and password reset; try-on routes are enforced as logged-in only
+- The full try-on pipeline: consent capture, upload-URL creation, server-side validation, generation through a provider abstraction (Gemini or FAL), and result polling
+- Private Cloudflare R2 storage for raw uploads, reusable source photos, thumbnails, and generated results
+- Reusable try-on photo memory with per-user deduplication by content hash
+- Cached result reuse keyed on user + source photo + product + asset version + provider + prompt version
+- Try-on history showing saved source photos and generated results
+- Product assets with QA status; try-on is enabled only for variants with approved assets
+- Cart, promo codes, checkout, order history, and Stripe integration
+- Shared product, try-on, and health contracts in `packages/types` with matching Zod schemas in `packages/validators`
 
-What is not implemented yet:
+In progress / pending operationalization:
 
-- Real catalog data and product detail pages
-- Auth backend integration
-- Try-on upload, queueing, provider orchestration, and history
-- Checkout, persistence, and background job flows
-- Concrete environment configuration beyond the API `PORT`
+- Try-on job execution currently runs inside the API service after job creation; `apps/worker` is scaffolded and ready to take over async execution
+- Webhook-first provider completion with worker-driven polling fallback is the target architecture, not current runtime behavior
+- Retention and cleanup jobs are specified but not yet wired into the worker runtime
+- Structured observability and production-grade metrics are partial
+
+Planned:
+
+- Internal asset annotation tool for marking frame anchors and dimensions
+- Automated cleanup and user-deletion tooling
 
 ## Tech Stack
 
 - Monorepo: Turbo + PNPM workspaces
-- Web: Next.js 16, React 19, TypeScript, CSS Modules
-- API: NestJS 11, TypeScript, Jest
+- Web: Next.js 16, React 19, TypeScript, CSS Modules, Auth.js (NextAuth)
+- API: NestJS 11, TypeScript, Prisma, Swagger, Jest
 - Worker: TypeScript + `tsx`
+- Data: Postgres 16 (Prisma ORM), Redis 7
+- Storage: Cloudflare R2 (private buckets)
+- Try-on generation: provider abstraction with Gemini and FAL backends
+- Payments: Stripe
 - Shared validation: Zod
-- Local infrastructure: Postgres 16 and Redis 7 via Docker Compose
 
 ## Repository Layout
 
 ```txt
 .
 ├── apps/
-│   ├── api/        NestJS API
-│   ├── web/        Next.js storefront and marketing UI
+│   ├── api/        NestJS API (domain modules + integrations)
+│   ├── web/        Next.js storefront, auth, and BFF routes
 │   └── worker/     Background worker entrypoint
 ├── packages/
 │   ├── types/      Shared compile-time contracts
@@ -62,70 +72,62 @@ What is not implemented yet:
 
 This repo is opinionated about ownership:
 
+- The browser never calls the NestJS API directly; `apps/web` BFF routes mint an internal JWT and proxy to the API.
 - Apps may depend on shared packages.
 - Packages must never depend on apps.
-- `apps/web` must talk to backend behavior through HTTP/contracts, not API internals.
 - Shared packages should contain stable contracts only, not app-specific business logic.
 - Validation belongs at runtime boundaries, not just in the UI.
+- All user images are private; try-on generation is always async.
 
-The canonical repo-wide rules live in [AGENTS.md](/Users/asifsadat/Desktop/Sadat/Personal/Projects/tryspecta/AGENTS.md), with app-specific guidance in [apps/web/AGENTS.md](/Users/asifsadat/Desktop/Sadat/Personal/Projects/tryspecta/apps/web/AGENTS.md) and [apps/api/AGENTS.md](/Users/asifsadat/Desktop/Sadat/Personal/Projects/tryspecta/apps/api/AGENTS.md).
+The canonical repo-wide rules live in [AGENTS.md](AGENTS.md), with app-specific guidance in [apps/web/AGENTS.md](apps/web/AGENTS.md) and [apps/api/AGENTS.md](apps/api/AGENTS.md).
 
 ## App Overview
 
 ### `apps/web`
 
-The web app is the most developed part of the repo right now. It includes:
+The storefront and the user-facing half of the product:
 
-- A landing page composed from reusable marketing components
-- Dedicated marketing pages for brands, glass categories, and about
-- Auth shell pages for sign up, log in, forgot password, and reset password
-- Centralized brand/category data in `lib/`
-- Remote image support for Unsplash in `next.config.ts`
+- Marketing pages (home, about, brands, glass categories)
+- Product list and product detail pages with variant data and try-on CTA
+- The try-on flow: dedicated try-on pages per product, source photo management, and a history page for saved photos and generated results
+- Cart, checkout (with success page), and order history
+- Full auth flows: signup with email verification, login, forgot/reset password, profile and settings
+- BFF routes under `app/api/*` (NextAuth, `me`, and the `try-on/*` surface) that proxy to the NestJS API with an internal JWT
 
-Important implementation notes:
+Implementation notes:
 
 - Uses the App Router under `apps/web/app`
-- Defaults to Server Components and keeps client usage local to form components
-- Uses the local `@/*` path alias
-- Uses `Manrope` through `next/font`
-- Has React Compiler enabled
+- Defaults to Server Components and keeps client usage local to interactive components
+- Uses the local `@/*` path alias, `Manrope` through `next/font`, and has React Compiler enabled
 
 ### `apps/api`
 
-The API is currently a thin NestJS service with the initial project wiring in place:
+A NestJS service organized into domain modules and integrations:
 
-- `src/main.ts` boots the server on `PORT` or `3001`
-- `src/app.controller.ts` exposes `GET /health`
-- Tests are scaffolded with Jest and Supertest
-
-This is the foundation for the future domain modules described in the MVP spec, but those modules have not been built yet.
+- Domain modules: `auth`, `users`, `catalog`, `product-assets`, `try-on`, `cart`, `checkout`, `orders`
+- Integrations: `storage` (R2), `generation` (the `ITryOnGenerationService` provider abstraction), `stripe`, and `email`
+- Prisma schema covering users and auth challenges, products/images/properties, carts, promo codes, checkout sessions, orders, product assets, and the try-on family (`TryOnJob`, `TryOnSourceImage`, `TryOnResult`, `SavedTryOn`)
+- Swagger setup for API documentation
+- Tests with Jest and Supertest
 
 ### `apps/worker`
 
 The worker currently contains a minimal startup entrypoint:
 
 - `src/index.ts` logs readiness
-- TypeScript build and watch scripts are already configured
+- TypeScript build and watch scripts are configured
 
-It is ready to evolve into the async execution surface for try-on processing and scheduled cleanup jobs.
+It is the designated home for async try-on execution, webhook/polling completion, and scheduled retention/cleanup jobs as those paths migrate out of the API service.
 
 ### Shared Packages
 
-`packages/types` currently exports:
-
-- `HealthResponse`
-
-`packages/validators` currently exports:
-
-- `HealthResponseSchema`
-
-These packages establish the intended pattern for sharing contracts across runtimes without leaking app internals.
+`packages/types` exports the shared contracts used across web and api, including product listing/detail types, try-on request/response types, and `HealthResponse`. `packages/validators` exports the matching Zod schemas so the same shapes are validated at runtime boundaries.
 
 ## Local Development
 
 ### Prerequisites
 
-- Node.js `22` via [.nvmrc](/Users/asifsadat/Desktop/Sadat/Personal/Projects/tryspecta/.nvmrc)
+- Node.js `22` via [.nvmrc](.nvmrc)
 - `pnpm` `10.7.0`
 - Docker, if you want local Postgres and Redis
 
@@ -207,7 +209,7 @@ pnpm --filter @repo/worker typecheck
 - Postgres 16 on port `5432`
 - Redis 7 on port `6379`
 
-Copy [.env.example](/Users/asifsadat/Desktop/Sadat/Personal/Projects/tryspecta/.env.example) to `.env` before running the full local verification flow.
+Copy [.env.example](.env.example) to `.env` before running the full local verification flow.
 
 Important env notes:
 
@@ -223,7 +225,7 @@ Important env notes:
 
 ## Design Direction
 
-The visual direction for the storefront is documented in [DESIGN.md](/Users/asifsadat/Desktop/Sadat/Personal/Projects/tryspecta/DESIGN.md). In short, the UI is aiming for:
+The visual direction for the storefront is documented in [DESIGN.md](DESIGN.md). In short, the UI is aiming for:
 
 - editorial, gallery-like presentation instead of generic ecommerce grids
 - warm neutrals and soft depth instead of hard borders
@@ -232,17 +234,15 @@ The visual direction for the storefront is documented in [DESIGN.md](/Users/asif
 
 ## Product Direction
 
-The MVP spec lays out a broader roadmap that this repo is meant to support:
+Against the MVP spec, the delivered surface now covers catalog and variant browsing, consent-driven selfie upload, server-side validation, provider-abstracted try-on generation, try-on history, and cart plus Stripe checkout.
 
-- catalog and variant browsing
-- consent-driven selfie upload
-- server-side validation and moderation
-- async try-on generation via API + worker separation
-- try-on history
-- cart and Stripe checkout
-- privacy-aware cleanup and observability
+The remaining roadmap:
 
-That roadmap is aspirational for now. The current implementation is best understood as the monorepo foundation plus an initial branded web experience.
+- migrate async try-on execution from the API service into `apps/worker`
+- webhook-first provider completion with delayed polling fallback
+- privacy-aware retention and cleanup jobs
+- the internal asset annotation tool
+- deeper observability and production metrics
 
 ## Verification
 
@@ -268,16 +268,17 @@ pnpm --filter @repo/api test:e2e
 
 For manual sanity checks during development:
 
-1. Open `http://localhost:3000`
-2. Visit the marketing and auth routes
-3. Confirm `http://localhost:3001/health` returns the typed health payload
+1. Open `http://localhost:3000` and browse the catalog to a product detail page
+2. Sign up, verify, and log in, then run a try-on from a product page and check it appears in history
+3. Add to cart and complete a test checkout
+4. Confirm `http://localhost:3001/health` returns the typed health payload
 
 ## Suggested Next Steps
 
 If you are continuing development, the highest-leverage gaps are:
 
-1. Replace boilerplate app READMEs with app-specific documentation.
-2. Add a real `.env.example` with documented variables per app.
-3. Build the first real API module beyond health.
-4. Wire the web app to real contracts rather than placeholder content.
-5. Add CI-quality verification coverage for the web app as functionality grows.
+1. Move try-on job execution out of the API process into `apps/worker`.
+2. Implement webhook-first provider completion with polling fallback.
+3. Wire retention and cleanup jobs into the worker runtime.
+4. Build the internal asset annotation tool for frame anchors and dimensions.
+5. Expand structured observability and production metrics.
