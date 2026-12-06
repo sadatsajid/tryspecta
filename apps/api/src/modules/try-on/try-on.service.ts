@@ -29,16 +29,11 @@ import type {
   TryOnErrorCode,
   TryOnFailureCode,
   TryOnPhotoWarning,
-  TryOnSystemFailureCode,
 } from '@repo/types';
 import { createHash, randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GenerationService } from '../../integrations/generation/generation.service';
-import {
-  GenerationProviderError,
-  type GenerationFailureKind,
-} from '../../integrations/generation/generation.types';
 import { R2Service } from '../../integrations/storage/r2.service';
 import { ProductAssetsService } from '../product-assets/product-assets.service';
 import { PhotoScreeningService } from './photo-screening.service';
@@ -48,30 +43,19 @@ import {
   TryOnJobNoLongerActiveError,
   TryOnRejectionError,
   TryOnSystemError,
+  toTryOnSystemError,
 } from './try-on.errors';
+import {
+  NORMALIZED_SOURCE_MIME_TYPE,
+  detectResultMimeType,
+  normalizeSourceImage,
+} from './try-on.images';
 import { TRY_ON_PROMPT_VERSION, buildTryOnPrompt } from './try-on.prompt';
 
 const STALE_JOB_AFTER_MS = 5 * 60 * 1000;
 const PRODUCT_ASSET_FETCH_TIMEOUT_MS = 15_000;
-const RESULT_MIN_DIMENSION = 256;
-
-const RESULT_FORMAT_TO_MIME: Record<string, string> = {
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-};
-
-const PROVIDER_FAILURE_CODES: Record<
-  GenerationFailureKind,
-  TryOnSystemFailureCode
-> = {
-  timeout: 'provider_timeout',
-  unavailable: 'provider_unavailable',
-  refused: 'provider_refused',
-};
-const SOURCE_IMAGE_MAX_DIMENSION = 1600;
-const SOURCE_IMAGE_QUALITY = 88;
 const SOURCE_IMAGE_THUMBNAIL_SIZE = 320;
+const SOURCE_IMAGE_THUMBNAIL_QUALITY = 88;
 
 function hashBuffer(buffer: Buffer): string {
   return createHash('sha256').update(buffer).digest('hex');
@@ -115,16 +99,7 @@ export class TryOnService {
       const rawObject = await this.r2Service.getObject(input.objectKey);
       await this.serverValidatorService.validate(rawObject.buffer);
 
-      const normalized = await sharp(rawObject.buffer)
-        .rotate()
-        .resize({
-          width: SOURCE_IMAGE_MAX_DIMENSION,
-          height: SOURCE_IMAGE_MAX_DIMENSION,
-          fit: 'inside',
-          withoutEnlargement: true,
-        })
-        .webp({ quality: SOURCE_IMAGE_QUALITY })
-        .toBuffer({ resolveWithObject: true });
+      const normalized = await normalizeSourceImage(rawObject.buffer);
 
       const thumbnail = await sharp(normalized.data)
         .resize({
@@ -133,7 +108,7 @@ export class TryOnService {
           fit: 'cover',
           position: 'attention',
         })
-        .webp({ quality: SOURCE_IMAGE_QUALITY })
+        .webp({ quality: SOURCE_IMAGE_THUMBNAIL_QUALITY })
         .toBuffer({ resolveWithObject: true });
 
       const contentHash = hashBuffer(normalized.data);
@@ -195,7 +170,11 @@ export class TryOnService {
         );
 
       await Promise.all([
-        this.r2Service.putObject(objectKey, normalized.data, 'image/webp'),
+        this.r2Service.putObject(
+          objectKey,
+          normalized.data,
+          NORMALIZED_SOURCE_MIME_TYPE,
+        ),
         this.r2Service.putObject(
           thumbnailObjectKey,
           thumbnail.data,
@@ -751,7 +730,7 @@ export class TryOnService {
         productImage,
       });
 
-      const resultMimeType = await this.detectResultMimeType(
+      const resultMimeType = await detectResultMimeType(
         generation.resultBuffer,
         generation.resultMimeType,
       );
@@ -846,33 +825,13 @@ export class TryOnService {
       return;
     }
 
-    const systemError = this.toSystemError(error);
+    const systemError = toTryOnSystemError(error);
     this.logger.error(
       `Try-on job ${jobId} failed: ${systemError.code}` +
         (systemError.detail ? ` (${systemError.detail})` : ''),
       error instanceof Error ? error.stack : undefined,
     );
     await this.markJobFailed(jobId, 'failed', systemError.code);
-  }
-
-  private toSystemError(error: unknown): TryOnSystemError {
-    if (error instanceof TryOnSystemError) {
-      return error;
-    }
-
-    if (error instanceof GenerationProviderError) {
-      return new TryOnSystemError(
-        PROVIDER_FAILURE_CODES[error.kind],
-        error.kind !== 'refused',
-        error.message,
-      );
-    }
-
-    return new TryOnSystemError(
-      'internal_error',
-      false,
-      error instanceof Error ? error.message : String(error),
-    );
   }
 
   private async fetchProductImage(
@@ -917,50 +876,6 @@ export class TryOnService {
         response.headers.get('content-type')?.split(';')[0]?.trim() ||
         'image/png',
     };
-  }
-
-  /**
-   * Confirms the provider returned a decodable image of a usable size and
-   * returns its real content type, regardless of what the provider claimed.
-   */
-  private async detectResultMimeType(
-    buffer: Buffer,
-    reportedMimeType: string | null,
-  ): Promise<string> {
-    let format: string | undefined;
-    let width = 0;
-    let height = 0;
-    try {
-      const metadata = await sharp(buffer).metadata();
-      format = metadata.format;
-      width = metadata.width ?? 0;
-      height = metadata.height ?? 0;
-    } catch (error) {
-      throw new TryOnSystemError(
-        'invalid_output',
-        true,
-        `result is not a decodable image (reported ${reportedMimeType ?? 'unknown'}): ${error instanceof Error ? error.message : 'unknown'}`,
-      );
-    }
-
-    const mimeType = format ? RESULT_FORMAT_TO_MIME[format] : undefined;
-    if (!mimeType) {
-      throw new TryOnSystemError(
-        'invalid_output',
-        true,
-        `unsupported result format ${format ?? 'unknown'}`,
-      );
-    }
-
-    if (width < RESULT_MIN_DIMENSION || height < RESULT_MIN_DIMENSION) {
-      throw new TryOnSystemError(
-        'invalid_output',
-        true,
-        `result too small (${width}x${height})`,
-      );
-    }
-
-    return mimeType;
   }
 
   private async sweepStaleJob(userId: string, jobId: string): Promise<void> {

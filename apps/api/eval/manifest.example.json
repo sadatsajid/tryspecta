@@ -1,0 +1,12 @@
+{
+  "pairs": [
+    {
+      "id": "selfie-01-aviator",
+      "selfie": "selfies/selfie-01.jpg",
+      "product": {
+        "name": "Aviator Classic",
+        "image": "frames/aviator-classic.png"
+      }
+    }
+  ]
+}
