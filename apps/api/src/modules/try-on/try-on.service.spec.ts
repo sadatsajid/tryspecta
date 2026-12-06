@@ -17,7 +17,13 @@ import {
   type PhotoCheckResult,
 } from '../../integrations/vision/photo-check.types';
 import type { ProductAssetsService } from '../product-assets/product-assets.service';
+import {
+  ResultCheckUnavailableError,
+  type IResultCheckService,
+  type ResultCheckResult,
+} from '../../integrations/vision/result-check.types';
 import { PhotoScreeningService } from './photo-screening.service';
+import { ResultQualityService } from './result-quality.service';
 import { ServerValidatorService } from './server-validator';
 import { TRY_ON_PROMPT_TEMPLATE, derivePromptVersion } from './try-on.prompt';
 import { TryOnService } from './try-on.service';
@@ -64,9 +70,15 @@ interface Harness {
     tryOnJob: {
       updateMany: jest.Mock;
       findUnique: jest.Mock;
+      findFirst: jest.Mock;
+      create: jest.Mock;
       update: jest.Mock;
     };
-    tryOnResult: { create: jest.Mock; findUnique: jest.Mock };
+    tryOnResult: {
+      create: jest.Mock;
+      findUnique: jest.Mock;
+      update: jest.Mock;
+    };
     tryOnSourceImage: {
       update: jest.Mock;
       findUnique: jest.Mock;
@@ -89,6 +101,7 @@ interface Harness {
   };
   generation: { name: string; model: string; generate: jest.Mock };
   photoCheck: { name: string; version: string; check: jest.Mock };
+  resultCheck: { name: string; version: string; check: jest.Mock };
   screening: PhotoScreeningService;
   completeUpdateCount: { value: number };
 }
@@ -99,6 +112,20 @@ const PASSING_CHECK: PhotoCheckResult = {
   eyesVisible: true,
   wearingGlasses: false,
   unsafeContent: false,
+};
+
+const PASSING_RESULT: ResultCheckResult = {
+  samePerson: true,
+  eyewearPresent: true,
+  frameMatchesProduct: true,
+  naturalLooking: true,
+  overallRating: 5,
+};
+
+const FAILING_RESULT: ResultCheckResult = {
+  ...PASSING_RESULT,
+  samePerson: false,
+  overallRating: 2,
 };
 
 function buildSourceImageRow(overrides: Record<string, unknown> = {}) {
@@ -140,11 +167,14 @@ function createHarness(): Harness {
             : buildJob(),
         ),
       ),
+      findFirst: jest.fn(() => Promise.resolve(null)),
+      create: jest.fn(() => Promise.resolve({ id: JOB_ID })),
       update: jest.fn(() => Promise.resolve({})),
     },
     tryOnResult: {
       create: jest.fn(() => Promise.resolve({})),
       findUnique: jest.fn(() => Promise.resolve(null)),
+      update: jest.fn(() => Promise.resolve({})),
     },
     tryOnSourceImage: {
       update: jest.fn(({ data }: { data: Record<string, unknown> }) =>
@@ -220,6 +250,12 @@ function createHarness(): Harness {
     photoCheck as unknown as IPhotoCheckService,
   );
 
+  const resultCheck: Harness['resultCheck'] = {
+    name: 'fake',
+    version: 'fake-result-v1',
+    check: jest.fn(() => Promise.resolve(PASSING_RESULT)),
+  };
+
   const service = new TryOnService(
     prisma as unknown as PrismaService,
     productAssets as unknown as ProductAssetsService,
@@ -227,6 +263,7 @@ function createHarness(): Harness {
     r2 as unknown as R2Service,
     new ServerValidatorService(),
     screening,
+    new ResultQualityService(resultCheck as unknown as IResultCheckService),
   );
 
   return {
@@ -235,6 +272,7 @@ function createHarness(): Harness {
     r2,
     generation,
     photoCheck,
+    resultCheck,
     screening,
     completeUpdateCount,
   };
@@ -597,6 +635,225 @@ describe('TryOnService photo screening', () => {
 
       expect(photoCheck.check).not.toHaveBeenCalled();
       expect(response.status).toBe('done');
+    });
+  });
+});
+
+describe('TryOnService result quality check', () => {
+  const originalFetch = global.fetch;
+  const originalMode = process.env.TRYON_RESULT_CHECK;
+
+  function storedResult(prisma: Harness['prisma']) {
+    const [[args]] = prisma.tryOnResult.create.mock.calls as [
+      [{ data: Record<string, unknown> }],
+    ];
+    return args.data;
+  }
+
+  beforeEach(async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const productImage = await makeImage('png', 400);
+    global.fetch = jest.fn(() =>
+      Promise.resolve(
+        new Response(new Uint8Array(productImage), {
+          status: 200,
+          headers: { 'content-type': 'image/png' },
+        }),
+      ),
+    ) as typeof fetch;
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    if (originalMode === undefined) {
+      delete process.env.TRYON_RESULT_CHECK;
+    } else {
+      process.env.TRYON_RESULT_CHECK = originalMode;
+    }
+    jest.restoreAllMocks();
+  });
+
+  it('defaults to shadow: stores a failing verdict without blocking or regenerating', async () => {
+    delete process.env.TRYON_RESULT_CHECK;
+    const { service, prisma, generation, resultCheck } = createHarness();
+    resultCheck.check.mockResolvedValueOnce(FAILING_RESULT);
+
+    await runJob(service);
+
+    expect(generation.generate).toHaveBeenCalledTimes(1);
+    expect(failedUpdate(prisma)).toBeUndefined();
+    expect(storedResult(prisma)).toMatchObject({
+      qualityVerdict: 'fail',
+      qualityRating: 2,
+      qualityIssues: ['face_changed'],
+      qualityCheckVersion: 'fake-result-v1.r1',
+    });
+  });
+
+  it('passes the selfie, product and result to the checker', async () => {
+    const { service, resultCheck } = createHarness();
+
+    await runJob(service);
+
+    const [[input]] = resultCheck.check.mock.calls as [
+      [{ source: { mimeType: string }; result: { mimeType: string } }],
+    ];
+    expect(input.source.mimeType).toBe('image/webp');
+    expect(input.result.mimeType).toBe('image/png');
+  });
+
+  it('enforce: regenerates once and keeps the second result if it passes', async () => {
+    process.env.TRYON_RESULT_CHECK = 'enforce';
+    const { service, prisma, generation, resultCheck } = createHarness();
+    resultCheck.check
+      .mockResolvedValueOnce(FAILING_RESULT)
+      .mockResolvedValueOnce(PASSING_RESULT);
+
+    await runJob(service);
+
+    expect(generation.generate).toHaveBeenCalledTimes(2);
+    expect(failedUpdate(prisma)).toBeUndefined();
+    expect(storedResult(prisma)).toMatchObject({ qualityVerdict: 'pass' });
+  });
+
+  it('enforce: fails with quality_check_failed and refunds after a second failure', async () => {
+    process.env.TRYON_RESULT_CHECK = 'enforce';
+    const { service, prisma, r2, generation, resultCheck } = createHarness();
+    resultCheck.check.mockResolvedValue(FAILING_RESULT);
+
+    await runJob(service);
+
+    expect(generation.generate).toHaveBeenCalledTimes(2);
+    expect(r2.putObject).not.toHaveBeenCalled();
+    expect(prisma.tryOnResult.create).not.toHaveBeenCalled();
+    expect(failedUpdate(prisma)?.data).toMatchObject({
+      status: 'failed',
+      failureCode: 'quality_check_failed',
+    });
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { tryOnCreditsRemaining: { increment: 1 } },
+      }),
+    );
+  });
+
+  it.each(['shadow', 'enforce'])(
+    '%s: never blocks when the checker is unavailable',
+    async (mode) => {
+      process.env.TRYON_RESULT_CHECK = mode;
+      const { service, prisma, generation, resultCheck } = createHarness();
+      resultCheck.check.mockRejectedValue(
+        new ResultCheckUnavailableError('fake', 'HTTP 503'),
+      );
+
+      await runJob(service);
+
+      expect(generation.generate).toHaveBeenCalledTimes(1);
+      expect(failedUpdate(prisma)).toBeUndefined();
+      expect(storedResult(prisma)).toMatchObject({
+        qualityVerdict: 'unavailable',
+        qualityRating: null,
+      });
+    },
+  );
+
+  it('off: skips the check and stores no verdict', async () => {
+    process.env.TRYON_RESULT_CHECK = 'off';
+    const { service, prisma, resultCheck } = createHarness();
+
+    await runJob(service);
+
+    expect(resultCheck.check).not.toHaveBeenCalled();
+    expect(storedResult(prisma)).toMatchObject({
+      qualityVerdict: null,
+      qualityRating: null,
+      qualityIssues: [],
+      qualityCheckVersion: null,
+    });
+  });
+
+  it('rejects an invalid mode instead of silently picking one', async () => {
+    process.env.TRYON_RESULT_CHECK = 'strict';
+    const { service, prisma, generation } = createHarness();
+
+    await runJob(service);
+
+    expect(generation.generate).not.toHaveBeenCalled();
+    expect(failedUpdate(prisma)?.data).toMatchObject({
+      failureCode: 'internal_error',
+    });
+  });
+
+  it('supersedes an existing result with the same cache key instead of colliding', async () => {
+    const { service, prisma } = createHarness();
+    prisma.tryOnResult.findUnique.mockResolvedValueOnce({ id: 'old-result' });
+
+    await runJob(service);
+
+    expect(prisma.tryOnResult.update).toHaveBeenCalledWith({
+      where: { id: 'old-result' },
+      data: { cacheKey: 'replaced:old-result' },
+    });
+    expect(prisma.tryOnResult.create).toHaveBeenCalledTimes(1);
+  });
+
+  describe('initiate cache', () => {
+    function cachedRow(qualityVerdict: string | null) {
+      return {
+        id: 'result-1',
+        productId: PRODUCT_ID,
+        resultObjectKey: 'try-on/results/r.png',
+        qualityVerdict,
+        createdAt: new Date(),
+        product: { slug: 'aviator', name: 'Aviator' },
+        sourceImage: null,
+      };
+    }
+
+    function initiateWith(verdict: string | null) {
+      const harness = createHarness();
+      harness.prisma.tryOnSourceImage.findFirst.mockResolvedValueOnce(
+        buildSourceImageRow({ checkVersion: harness.screening.currentVersion }),
+      );
+      harness.prisma.tryOnResult.findUnique.mockResolvedValueOnce(
+        cachedRow(verdict),
+      );
+      jest
+        .spyOn(
+          harness.service as unknown as { processJob: () => Promise<void> },
+          'processJob',
+        )
+        .mockResolvedValue(undefined);
+      return {
+        harness,
+        response: harness.service.initiate(USER_ID, {
+          productId: PRODUCT_ID,
+          sourceImageId: SOURCE_IMAGE_ID,
+          consentVersion: TRY_ON_CONSENT_VERSION,
+        }),
+      };
+    }
+
+    it('enforce: does not serve a cached result that failed the check', async () => {
+      process.env.TRYON_RESULT_CHECK = 'enforce';
+      const { harness, response } = initiateWith('fail');
+
+      expect((await response).status).toBe('pending');
+      expect(harness.prisma.tryOnJob.create).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['shadow', 'fail'],
+      ['enforce', 'pass'],
+      ['enforce', 'unavailable'],
+      ['enforce', null],
+    ])('%s: serves a cached result with verdict %s', async (mode, verdict) => {
+      process.env.TRYON_RESULT_CHECK = mode;
+      const { harness, response } = initiateWith(verdict);
+
+      expect((await response).status).toBe('done');
+      expect(harness.prisma.tryOnJob.create).not.toHaveBeenCalled();
     });
   });
 });

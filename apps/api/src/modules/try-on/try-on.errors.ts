@@ -69,6 +69,8 @@ export const TRY_ON_FAILURE_MESSAGES: Record<TryOnFailureCode, string> = {
   internal_error: 'Something went wrong on our side. Your credit was refunded.',
   check_unavailable:
     'We could not check this photo right now. Please try again in a moment.',
+  quality_check_failed:
+    'We could not generate a try-on that looks right. Your credit was refunded.',
 };
 
 const PROVIDER_FAILURE_CODES: Record<

@@ -288,7 +288,8 @@ export type TryOnSystemFailureCode =
   | 'asset_unavailable'
   | 'timed_out'
   | 'internal_error'
-  | 'check_unavailable';
+  | 'check_unavailable'
+  | 'quality_check_failed';
 
 export type TryOnFailureCode = TryOnRejectionCode | TryOnSystemFailureCode;
 
