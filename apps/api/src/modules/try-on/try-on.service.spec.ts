@@ -1,10 +1,23 @@
-import { Logger } from '@nestjs/common';
+import {
+  ConflictException,
+  HttpException,
+  Logger,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { TRY_ON_CONSENT_VERSION } from '@repo/types';
 import sharp from 'sharp';
 import { GenerationProviderError } from '../../integrations/generation/generation.types';
 import type { GenerationService } from '../../integrations/generation/generation.service';
 import type { R2Service } from '../../integrations/storage/r2.service';
 import type { PrismaService } from '../../prisma/prisma.service';
+import {
+  PhotoCheckUnavailableError,
+  type IPhotoCheckService,
+  type PhotoCheckResult,
+} from '../../integrations/vision/photo-check.types';
 import type { ProductAssetsService } from '../product-assets/product-assets.service';
+import { PhotoScreeningService } from './photo-screening.service';
 import { ServerValidatorService } from './server-validator';
 import { TRY_ON_PROMPT_TEMPLATE, derivePromptVersion } from './try-on.prompt';
 import { TryOnService } from './try-on.service';
@@ -53,9 +66,15 @@ interface Harness {
       findUnique: jest.Mock;
       update: jest.Mock;
     };
-    tryOnResult: { create: jest.Mock };
-    tryOnSourceImage: { update: jest.Mock };
-    user: { update: jest.Mock };
+    tryOnResult: { create: jest.Mock; findUnique: jest.Mock };
+    tryOnSourceImage: {
+      update: jest.Mock;
+      findUnique: jest.Mock;
+      findFirst: jest.Mock;
+      create: jest.Mock;
+      count: jest.Mock;
+    };
+    user: { update: jest.Mock; findUnique: jest.Mock };
     $transaction: jest.Mock;
   };
   r2: {
@@ -63,9 +82,45 @@ interface Harness {
     putObject: jest.Mock;
     deleteObject: jest.Mock;
     buildResultObjectKey: jest.Mock;
+    isAllowedRawObjectKeyForUser: jest.Mock;
+    buildSourceImageObjectKey: jest.Mock;
+    buildSourceImageThumbnailObjectKey: jest.Mock;
+    createSignedReadUrl: jest.Mock;
   };
   generation: { name: string; model: string; generate: jest.Mock };
+  photoCheck: { name: string; version: string; check: jest.Mock };
+  screening: PhotoScreeningService;
   completeUpdateCount: { value: number };
+}
+
+const PASSING_CHECK: PhotoCheckResult = {
+  faceCount: 1,
+  primaryFaceFrontal: true,
+  eyesVisible: true,
+  wearingGlasses: false,
+  unsafeContent: false,
+};
+
+function buildSourceImageRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: SOURCE_IMAGE_ID,
+    userId: USER_ID,
+    objectKey: 'try-on/source/u/s.webp',
+    thumbnailObjectKey: 'try-on/source/u/s-thumb.webp',
+    contentHash: 'hash',
+    mimeType: 'image/webp',
+    width: 900,
+    height: 900,
+    sizeBytes: 1000,
+    consentVersion: TRY_ON_CONSENT_VERSION,
+    isDefault: true,
+    checkVersion: null as string | null,
+    checkedAt: null,
+    checkWarnings: [] as string[],
+    lastUsedAt: new Date(),
+    createdAt: new Date(),
+    ...overrides,
+  };
 }
 
 function createHarness(): Harness {
@@ -87,9 +142,25 @@ function createHarness(): Harness {
       ),
       update: jest.fn(() => Promise.resolve({})),
     },
-    tryOnResult: { create: jest.fn(() => Promise.resolve({})) },
-    tryOnSourceImage: { update: jest.fn(() => Promise.resolve({})) },
-    user: { update: jest.fn(() => Promise.resolve({})) },
+    tryOnResult: {
+      create: jest.fn(() => Promise.resolve({})),
+      findUnique: jest.fn(() => Promise.resolve(null)),
+    },
+    tryOnSourceImage: {
+      update: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(buildSourceImageRow(data)),
+      ),
+      findUnique: jest.fn(() => Promise.resolve(null)),
+      findFirst: jest.fn(() => Promise.resolve(buildSourceImageRow())),
+      create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(buildSourceImageRow(data)),
+      ),
+      count: jest.fn(() => Promise.resolve(0)),
+    },
+    user: {
+      update: jest.fn(() => Promise.resolve({})),
+      findUnique: jest.fn(() => Promise.resolve({ tryOnCreditsRemaining: 5 })),
+    },
     $transaction: jest.fn(),
   };
   prisma.$transaction.mockImplementation(
@@ -106,6 +177,17 @@ function createHarness(): Harness {
     buildResultObjectKey: jest.fn(
       (userId: string, resultId: string, mimeType: string) =>
         `try-on/results/${userId}/${resultId}.${mimeType.split('/')[1]}`,
+    ),
+    isAllowedRawObjectKeyForUser: jest.fn(() => true),
+    buildSourceImageObjectKey: jest.fn(
+      (userId: string, id: string) => `try-on/source/${userId}/${id}.webp`,
+    ),
+    buildSourceImageThumbnailObjectKey: jest.fn(
+      (userId: string, id: string) =>
+        `try-on/source/${userId}/${id}-thumb.webp`,
+    ),
+    createSignedReadUrl: jest.fn(
+      (key: string) => `https://r2.example.test/${key}`,
     ),
   };
 
@@ -129,15 +211,33 @@ function createHarness(): Harness {
     ),
   };
 
+  const photoCheck: Harness['photoCheck'] = {
+    name: 'fake',
+    version: 'fake-v1',
+    check: jest.fn(() => Promise.resolve(PASSING_CHECK)),
+  };
+  const screening = new PhotoScreeningService(
+    photoCheck as unknown as IPhotoCheckService,
+  );
+
   const service = new TryOnService(
     prisma as unknown as PrismaService,
     productAssets as unknown as ProductAssetsService,
     generation as unknown as GenerationService,
     r2 as unknown as R2Service,
     new ServerValidatorService(),
+    screening,
   );
 
-  return { service, prisma, r2, generation, completeUpdateCount };
+  return {
+    service,
+    prisma,
+    r2,
+    generation,
+    photoCheck,
+    screening,
+    completeUpdateCount,
+  };
 }
 
 function runJob(service: TryOnService): Promise<void> {
@@ -327,6 +427,176 @@ describe('TryOnService.processJob', () => {
     expect(failedUpdate(prisma)?.data).toMatchObject({
       status: 'failed',
       failureCode: 'asset_unavailable',
+    });
+  });
+});
+
+async function captureError(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected the call to throw');
+}
+
+function errorCode(error: unknown): unknown {
+  return error instanceof HttpException
+    ? (error.getResponse() as { code?: string }).code
+    : undefined;
+}
+
+describe('TryOnService photo screening', () => {
+  const RAW_KEY = `try-on/raw/${USER_ID}/upload.png`;
+
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  function upload(
+    service: TryOnService,
+    consentVersion = TRY_ON_CONSENT_VERSION,
+  ) {
+    return service.createSourceImage(USER_ID, {
+      objectKey: RAW_KEY,
+      consentVersion,
+    });
+  }
+
+  it('rejects a group photo before storing anything', async () => {
+    const { service, prisma, r2, photoCheck } = createHarness();
+    photoCheck.check.mockResolvedValueOnce({ ...PASSING_CHECK, faceCount: 2 });
+
+    const error = await captureError(upload(service));
+
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    expect(errorCode(error)).toBe('multiple_faces');
+    expect(r2.putObject).not.toHaveBeenCalled();
+    expect(prisma.tryOnSourceImage.create).not.toHaveBeenCalled();
+    expect(r2.deleteObject).toHaveBeenCalledWith(RAW_KEY);
+  });
+
+  it('fails closed with 503 when the checker is down', async () => {
+    const { service, prisma, r2, photoCheck } = createHarness();
+    photoCheck.check.mockRejectedValueOnce(
+      new PhotoCheckUnavailableError('fake', 'timeout'),
+    );
+
+    const error = await captureError(upload(service));
+
+    expect(error).toBeInstanceOf(ServiceUnavailableException);
+    expect(errorCode(error)).toBe('check_unavailable');
+    expect(r2.putObject).not.toHaveBeenCalled();
+    expect(prisma.tryOnSourceImage.create).not.toHaveBeenCalled();
+  });
+
+  it('stores a passing photo with its screening version and warnings', async () => {
+    const { service, prisma, photoCheck, screening } = createHarness();
+    photoCheck.check.mockResolvedValueOnce({
+      ...PASSING_CHECK,
+      wearingGlasses: true,
+    });
+
+    const response = await upload(service);
+
+    expect(prisma.tryOnSourceImage.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          checkVersion: screening.currentVersion,
+          checkWarnings: ['wearing_glasses'],
+          consentVersion: TRY_ON_CONSENT_VERSION,
+        }) as unknown,
+      }),
+    );
+    expect(response.sourceImage.warnings).toEqual(['wearing_glasses']);
+  });
+
+  it('does not re-check a duplicate photo already screened under the current version', async () => {
+    const { service, prisma, photoCheck, screening } = createHarness();
+    prisma.tryOnSourceImage.findUnique.mockResolvedValueOnce(
+      buildSourceImageRow({ checkVersion: screening.currentVersion }),
+    );
+
+    const response = await upload(service);
+
+    expect(response.deduplicated).toBe(true);
+    expect(photoCheck.check).not.toHaveBeenCalled();
+  });
+
+  it('re-checks a duplicate photo screened under an older version', async () => {
+    const { service, prisma, photoCheck, screening } = createHarness();
+    prisma.tryOnSourceImage.findUnique.mockResolvedValueOnce(
+      buildSourceImageRow({ checkVersion: 'old-version' }),
+    );
+
+    await upload(service);
+
+    expect(photoCheck.check).toHaveBeenCalledTimes(1);
+    expect(prisma.tryOnSourceImage.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          checkVersion: screening.currentVersion,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('rejects an outdated consent version without reading the upload', async () => {
+    const { service, r2 } = createHarness();
+
+    const error = await captureError(upload(service, 'v1'));
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(errorCode(error)).toBe('consent_outdated');
+    expect(r2.getObject).not.toHaveBeenCalled();
+    expect(r2.deleteObject).toHaveBeenCalledWith(RAW_KEY);
+  });
+
+  describe('initiate', () => {
+    function initiate(service: TryOnService) {
+      return service.initiate(USER_ID, {
+        productId: PRODUCT_ID,
+        sourceImageId: SOURCE_IMAGE_ID,
+        consentVersion: TRY_ON_CONSENT_VERSION,
+      });
+    }
+
+    it('screens an unscreened saved photo and rejects it before serving a cached result or spending a credit', async () => {
+      const { service, prisma, photoCheck } = createHarness();
+      photoCheck.check.mockResolvedValueOnce({
+        ...PASSING_CHECK,
+        faceCount: 0,
+      });
+
+      const error = await captureError(initiate(service));
+
+      expect(errorCode(error)).toBe('no_face');
+      expect(prisma.tryOnResult.findUnique).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('skips the check for a photo screened under the current version', async () => {
+      const { service, prisma, photoCheck, screening } = createHarness();
+      prisma.tryOnSourceImage.findFirst.mockResolvedValueOnce(
+        buildSourceImageRow({ checkVersion: screening.currentVersion }),
+      );
+      prisma.tryOnResult.findUnique.mockResolvedValueOnce({
+        id: 'result-1',
+        productId: PRODUCT_ID,
+        resultObjectKey: 'try-on/results/r.png',
+        createdAt: new Date(),
+        product: { slug: 'aviator', name: 'Aviator' },
+        sourceImage: null,
+      });
+
+      const response = await initiate(service);
+
+      expect(photoCheck.check).not.toHaveBeenCalled();
+      expect(response.status).toBe('done');
     });
   });
 });

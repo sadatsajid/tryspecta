@@ -12,12 +12,25 @@ const DEFAULT_API_BASE_URL = 'http://localhost:3001';
 const DEV_FETCH_RETRY_DELAYS_MS = [150, 300, 600, 1200] as const;
 
 export class ApiRequestError extends Error {
+  /** Stable machine-readable code from the API error body, when present. */
+  public readonly code: string | null;
+
   constructor(
     public readonly status: number,
     public readonly body: string,
   ) {
     super(resolveApiErrorMessage(status, body));
     this.name = 'ApiRequestError';
+    this.code = resolveApiErrorCode(body);
+  }
+}
+
+function resolveApiErrorCode(body: string): string | null {
+  try {
+    const parsed = JSON.parse(body) as { code?: unknown };
+    return typeof parsed.code === 'string' ? parsed.code : null;
+  } catch {
+    return null;
   }
 }
 

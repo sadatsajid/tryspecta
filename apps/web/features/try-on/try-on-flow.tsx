@@ -15,6 +15,8 @@ import { useTryOnJob } from './use-try-on-job';
 import styles from './try-on-flow.module.css';
 
 interface TryOnFlowProps {
+  /** Current consent version, owned by the API contract and passed from the server. */
+  consentVersion: string;
   initialJobId: string | null;
   initialSourceImages: TryOnSourceImageSummary[];
   product: {
@@ -92,20 +94,36 @@ async function createSourceImageFromFile(
 
   const payload = (await response.json()) as
     | { sourceImage: TryOnSourceImageSummary }
-    | { error?: string };
+    | { error?: string; code?: string };
 
   if (!response.ok || !('sourceImage' in payload)) {
-    throw new Error(
-      'error' in payload && typeof payload.error === 'string'
-        ? payload.error
-        : 'Failed to save that photo.',
-    );
+    throw toRequestError(payload, 'Failed to save that photo.');
   }
 
   return payload;
 }
 
+/** An error from a try-on BFF route, with the API's stable code when present. */
+class TryOnRequestError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | null,
+  ) {
+    super(message);
+    this.name = 'TryOnRequestError';
+  }
+}
+
+function toRequestError(payload: unknown, fallback: string): TryOnRequestError {
+  const body = (payload ?? {}) as { error?: unknown; code?: unknown };
+  return new TryOnRequestError(
+    typeof body.error === 'string' ? body.error : fallback,
+    typeof body.code === 'string' ? body.code : null,
+  );
+}
+
 export function TryOnFlow({
+  consentVersion,
   initialJobId,
   initialSourceImages,
   product,
@@ -198,7 +216,7 @@ export function TryOnFlow({
           throw new Error(validation.error ?? 'That photo did not pass validation.');
         }
 
-        const created = await createSourceImageFromFile(selectedFile, 'v1');
+        const created = await createSourceImageFromFile(selectedFile, consentVersion);
         sourceImageId = created.sourceImage.id;
         setSourceImages((current) => {
           const next = current.filter((item) => item.id !== created.sourceImage.id);
@@ -220,7 +238,7 @@ export function TryOnFlow({
         body: JSON.stringify({
           productId: product.id,
           sourceImageId,
-          consentVersion: 'v1',
+          consentVersion,
         }),
       });
       const payload = (await initiateResponse.json()) as
@@ -229,14 +247,10 @@ export function TryOnFlow({
             cachedResult: TryOnResultSummary | null;
             status: 'pending' | 'done';
           }
-        | { error?: string };
+        | { error?: string; code?: string };
 
       if (!initiateResponse.ok || !('status' in payload)) {
-        throw new Error(
-          'error' in payload && typeof payload.error === 'string'
-            ? payload.error
-            : 'Failed to start the try-on job.',
-        );
+        throw toRequestError(payload, 'Failed to start the try-on job.');
       }
 
       if (payload.cachedResult) {
@@ -256,6 +270,10 @@ export function TryOnFlow({
         scroll: false,
       });
     } catch (caughtError) {
+      if (caughtError instanceof TryOnRequestError && caughtError.code === 'consent_outdated') {
+        // The consent text changed since this page loaded: ask again.
+        setConsentAccepted(false);
+      }
       setSubmitError(
         caughtError instanceof Error ? caughtError.message : 'Failed to start the try-on job.',
       );
@@ -601,6 +619,12 @@ export function TryOnFlow({
                 <p className={styles.fileLabel}>
                   Using your saved photo from{' '}
                   {new Date(selectedSourceImage.createdAt).toLocaleDateString()}
+                </p>
+              ) : null}
+
+              {!selectedFile && selectedSourceImage?.warnings.includes('wearing_glasses') ? (
+                <p className={styles.fileLabel} role="note">
+                  You are wearing glasses in this photo. Try-ons look most accurate without them.
                 </p>
               ) : null}
 

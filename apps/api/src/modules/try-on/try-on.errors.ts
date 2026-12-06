@@ -45,6 +45,12 @@ export const TRY_ON_FAILURE_MESSAGES: Record<TryOnFailureCode, string> = {
   too_small: 'Upload a clearer photo at least 800px wide and tall.',
   bad_aspect_ratio:
     'Use a portrait or near-square photo for more reliable results.',
+  no_face:
+    'We could not find a face. Use a clear, well-lit photo of your face.',
+  multiple_faces: 'Use a photo with only you in it.',
+  face_not_visible:
+    'Face the camera with both eyes visible. Remove sunglasses and move hair or hands away.',
+  unsafe_content: 'This photo cannot be used. Please choose a different one.',
   provider_timeout:
     'This try-on took too long on our side. Your credit was refunded.',
   provider_unavailable:
@@ -57,4 +63,6 @@ export const TRY_ON_FAILURE_MESSAGES: Record<TryOnFailureCode, string> = {
     'This frame is temporarily unavailable for try-on. Your credit was refunded.',
   timed_out: 'This try-on took too long and your credit was refunded.',
   internal_error: 'Something went wrong on our side. Your credit was refunded.',
+  check_unavailable:
+    'We could not check this photo right now. Please try again in a moment.',
 };

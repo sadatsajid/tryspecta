@@ -343,6 +343,9 @@ model TryOnSourceImage {
   sizeBytes          Int
   consentVersion     String
   isDefault          Boolean       @default(false)
+  checkVersion       String?
+  checkedAt          DateTime?
+  checkWarnings      String[]      @default([])
   lastUsedAt         DateTime      @default(now())
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt

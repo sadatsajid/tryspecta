@@ -273,7 +273,11 @@ export type TryOnStatus =
 export type TryOnRejectionCode =
   | 'unsupported_format'
   | 'too_small'
-  | 'bad_aspect_ratio';
+  | 'bad_aspect_ratio'
+  | 'no_face'
+  | 'multiple_faces'
+  | 'face_not_visible'
+  | 'unsafe_content';
 
 /** Failures on our side or the provider's. Job status: `failed`, credit refunded. */
 export type TryOnSystemFailureCode =
@@ -283,9 +287,28 @@ export type TryOnSystemFailureCode =
   | 'invalid_output'
   | 'asset_unavailable'
   | 'timed_out'
-  | 'internal_error';
+  | 'internal_error'
+  | 'check_unavailable';
 
 export type TryOnFailureCode = TryOnRejectionCode | TryOnSystemFailureCode;
+
+/** Codes the try-on API can return in an error body. */
+export type TryOnErrorCode = TryOnFailureCode | 'consent_outdated';
+
+export interface TryOnErrorResponse {
+  error: string;
+  code?: TryOnErrorCode;
+}
+
+/** Non-blocking notes about a saved photo. */
+export type TryOnPhotoWarning = 'wearing_glasses';
+
+/**
+ * Current try-on consent text version. The API rejects any other version, so
+ * a consent text change must bump this.
+ * v2: adds the 18+ attestation, automated photo checks, and saved-copy notice.
+ */
+export const TRY_ON_CONSENT_VERSION = 'v2';
 
 export interface ProductAssetSummary {
   id: string;
@@ -323,6 +346,7 @@ export interface TryOnSourceImageSummary {
   height: number;
   sizeBytes: number;
   isDefault: boolean;
+  warnings: TryOnPhotoWarning[];
   lastUsedAt: string;
   createdAt: string;
 }
