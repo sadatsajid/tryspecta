@@ -71,6 +71,42 @@ export function readResultCheckMode(): ResultCheckMode {
   return mode;
 }
 
+const DEFAULT_WORKER_CONCURRENCY = 2;
+
+/** Try-on jobs one worker process runs at the same time. */
+export function readWorkerConcurrency(): number {
+  const raw = process.env.TRYON_WORKER_CONCURRENCY?.trim();
+  if (!raw) {
+    return DEFAULT_WORKER_CONCURRENCY;
+  }
+
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new TryOnConfigError(
+      'TRYON_WORKER_CONCURRENCY must be a positive integer',
+    );
+  }
+
+  return value;
+}
+
+/**
+ * Whether the API process also runs try-on jobs. Meant for local development;
+ * in production a separate worker process (dist/worker.js) runs them.
+ */
+export function readInlineWorkerEnabled(): boolean {
+  const raw = process.env.TRYON_INLINE_WORKER?.trim().toLowerCase();
+  if (!raw || raw === 'false') {
+    return false;
+  }
+
+  if (raw === 'true') {
+    return true;
+  }
+
+  throw new TryOnConfigError('TRYON_INLINE_WORKER must be true or false');
+}
+
 export function readGeminiApiKey(): string {
   return readRequiredEnv('GEMINI_API_KEY');
 }

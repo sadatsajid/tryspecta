@@ -320,6 +320,10 @@ model TryOnJob {
   providerJobId     String?
   providerLatencyMs Int?
   consentVersion    String
+  /// Incremented each time a worker claims the job.
+  attemptCount      Int          @default(0)
+  /// A pending job is not claimed before this time (retry backoff).
+  runAfter          DateTime     @default(now())
   startedAt         DateTime?
   completedAt       DateTime?
   createdAt         DateTime     @default(now())
@@ -329,6 +333,7 @@ model TryOnJob {
 
   @@index([userId, createdAt])
   @@index([status, startedAt])
+  @@index([status, runAfter])
 }
 
 model TryOnSourceImage {
