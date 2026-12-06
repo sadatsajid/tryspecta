@@ -24,6 +24,24 @@ export function readTryOnProvider(): 'gemini' | 'fal' {
   return 'gemini';
 }
 
+const DEFAULT_PROVIDER_TIMEOUT_MS = 90_000;
+
+export function readProviderTimeoutMs(): number {
+  const raw = process.env.TRYON_PROVIDER_TIMEOUT_MS?.trim();
+  if (!raw) {
+    return DEFAULT_PROVIDER_TIMEOUT_MS;
+  }
+
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new TryOnConfigError(
+      'TRYON_PROVIDER_TIMEOUT_MS must be a positive integer (milliseconds)',
+    );
+  }
+
+  return value;
+}
+
 export function readGeminiApiKey(): string {
   return readRequiredEnv('GEMINI_API_KEY');
 }

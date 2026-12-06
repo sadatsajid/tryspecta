@@ -278,6 +278,27 @@ export const TryOnStatusSchema = z.enum([
   'rejected'
 ]);
 
+export const TryOnRejectionCodeSchema = z.enum([
+  'unsupported_format',
+  'too_small',
+  'bad_aspect_ratio'
+]);
+
+export const TryOnSystemFailureCodeSchema = z.enum([
+  'provider_timeout',
+  'provider_unavailable',
+  'provider_refused',
+  'invalid_output',
+  'asset_unavailable',
+  'timed_out',
+  'internal_error'
+]);
+
+export const TryOnFailureCodeSchema = z.union([
+  TryOnRejectionCodeSchema,
+  TryOnSystemFailureCodeSchema
+]);
+
 export const ProductAssetSummarySchema = z.object({
   id: z.uuid(),
   productId: z.uuid(),
@@ -374,6 +395,7 @@ export const TryOnJobSummarySchema = z.object({
   productName: z.string().min(1),
   sourceImageId: z.uuid().nullable(),
   status: TryOnStatusSchema,
+  failureCode: TryOnFailureCodeSchema.nullable(),
   failureReason: z.string().nullable(),
   signedResultUrl: z.url().nullable(),
   providerName: z.string().min(1),

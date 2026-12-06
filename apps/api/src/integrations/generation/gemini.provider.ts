@@ -1,14 +1,20 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { readGeminiApiKey, readGeminiModel } from '../../config/try-on-env';
-import type {
-  ITryOnGenerationService,
-  TryOnGenerationInput,
-  TryOnGenerationResult,
+import {
+  GenerationProviderError,
+  type ITryOnGenerationService,
+  type TryOnGenerationInput,
+  type TryOnGenerationResult,
 } from './generation.types';
+import { providerFetch, readProviderBody } from './provider-fetch';
 
 type GeminiGenerateResponse = {
   responseId?: string;
+  promptFeedback?: {
+    blockReason?: string;
+  };
   candidates?: Array<{
+    finishReason?: string;
     content?: {
       parts?: Array<{
         text?: string;
@@ -21,13 +27,16 @@ type GeminiGenerateResponse = {
   }>;
 };
 
+const PROVIDER_NAME = 'gemini';
+
 @Injectable()
 export class GeminiProvider implements ITryOnGenerationService {
-  readonly name = 'gemini';
+  readonly name = PROVIDER_NAME;
 
   async generate(input: TryOnGenerationInput): Promise<TryOnGenerationResult> {
     const startedAt = Date.now();
-    const response = await fetch(
+    const response = await providerFetch(
+      PROVIDER_NAME,
       `https://generativelanguage.googleapis.com/v1beta/models/${readGeminiModel()}:generateContent`,
       {
         method: 'POST',
@@ -60,25 +69,27 @@ export class GeminiProvider implements ITryOnGenerationService {
             responseModalities: ['TEXT', 'IMAGE'],
           },
         }),
-        cache: 'no-store',
       },
     );
 
-    if (!response.ok) {
-      const body = await response.text();
-      throw new InternalServerErrorException(
-        `Gemini generation failed: ${body || response.statusText}`,
-      );
-    }
-
-    const payload = (await response.json()) as GeminiGenerateResponse;
-    const imagePart = payload.candidates?.[0]?.content?.parts?.find(
+    const payload = await readProviderBody(
+      PROVIDER_NAME,
+      () => response.json() as Promise<GeminiGenerateResponse>,
+    );
+    const candidate = payload.candidates?.[0];
+    const imagePart = candidate?.content?.parts?.find(
       (part) => part.inlineData?.data,
     );
 
     if (!imagePart?.inlineData?.data) {
-      throw new InternalServerErrorException(
-        'Gemini generation completed without an image payload',
+      const reason =
+        payload.promptFeedback?.blockReason ??
+        candidate?.finishReason ??
+        'no image part in response';
+      throw new GenerationProviderError(
+        PROVIDER_NAME,
+        'refused',
+        `completed without an image (${reason})`,
       );
     }
 
@@ -86,6 +97,7 @@ export class GeminiProvider implements ITryOnGenerationService {
       providerJobId: payload.responseId ?? input.jobId,
       latencyMs: Date.now() - startedAt,
       resultBuffer: Buffer.from(imagePart.inlineData.data, 'base64'),
+      resultMimeType: imagePart.inlineData.mimeType ?? null,
     };
   }
 }
