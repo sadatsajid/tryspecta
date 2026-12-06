@@ -19,6 +19,10 @@ export class GenerationService implements ITryOnGenerationService {
     return this.resolveProvider().name;
   }
 
+  get model(): string {
+    return this.resolveProvider().model;
+  }
+
   generate(input: TryOnGenerationInput): Promise<TryOnGenerationResult> {
     return this.resolveProvider().generate(input);
   }

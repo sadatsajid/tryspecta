@@ -64,7 +64,7 @@ interface Harness {
     deleteObject: jest.Mock;
     buildResultObjectKey: jest.Mock;
   };
-  generation: { name: string; generate: jest.Mock };
+  generation: { name: string; model: string; generate: jest.Mock };
   completeUpdateCount: { value: number };
 }
 
@@ -111,6 +111,7 @@ function createHarness(): Harness {
 
   const generation: Harness['generation'] = {
     name: 'gemini',
+    model: 'gemini-2.5-flash-image',
     generate: jest.fn(async () => ({
       providerJobId: 'provider-1',
       latencyMs: 1200,
@@ -327,6 +328,22 @@ describe('TryOnService.processJob', () => {
       status: 'failed',
       failureCode: 'asset_unavailable',
     });
+  });
+});
+
+describe('TryOnService cache key', () => {
+  it('changes when the provider model changes', () => {
+    const { service } = createHarness();
+    const base = {
+      sourceImageContentHash: 'hash',
+      productId: PRODUCT_ID,
+      assetVersion: '2026-01-01T00:00:00.000Z',
+      providerName: 'gemini',
+    };
+
+    expect(
+      service['buildCacheKey']({ ...base, providerModel: 'model-a' }),
+    ).not.toBe(service['buildCacheKey']({ ...base, providerModel: 'model-b' }));
   });
 });
 

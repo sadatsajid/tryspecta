@@ -20,6 +20,8 @@ export interface TryOnGenerationResult {
 
 export interface ITryOnGenerationService {
   readonly name: string;
+  /** Model or endpoint identity. Part of the result cache key. */
+  readonly model: string;
   generate(input: TryOnGenerationInput): Promise<TryOnGenerationResult>;
 }
 

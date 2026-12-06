@@ -64,6 +64,10 @@ async function downloadImage(
 export class FalProvider implements ITryOnGenerationService {
   readonly name = PROVIDER_NAME;
 
+  get model(): string {
+    return readFalEndpointUrl();
+  }
+
   async generate(input: TryOnGenerationInput): Promise<TryOnGenerationResult> {
     const startedAt = Date.now();
     const response = await providerFetch(PROVIDER_NAME, readFalEndpointUrl(), {

@@ -6,6 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { TryOnFailureCodeSchema } from '@repo/validators';
 import type {
   CreateTryOnSourceImageResponse,
   CreateTryOnUploadUrlResponse,
@@ -16,7 +17,6 @@ import type {
   SavedTryOnsResponse,
   SetTryOnSourceImageDefaultResponse,
   TryOnJobResponse,
-  TryOnJobSummary,
   TryOnResultSummary,
   TryOnResultsResponse,
   TryOnSourceImageSummary,
@@ -393,6 +393,7 @@ export class TryOnService {
       productId: input.productId,
       assetVersion: productAsset.updatedAt.toISOString(),
       providerName: this.generationService.name,
+      providerModel: this.generationService.model,
     });
 
     const cachedResult = await this.prisma.tryOnResult.findUnique({
@@ -487,7 +488,16 @@ export class TryOnService {
         };
       });
 
-      void this.processJob(created.jobId);
+      // Runs in the background. processJob records its own failures; this
+      // catch only guards against an unhandled rejection crashing the process
+      // (for example a database error while claiming the job). Such a job
+      // stays pending and the stale sweep refunds it.
+      this.processJob(created.jobId).catch((error: unknown) => {
+        this.logger.error(
+          `Try-on job ${created.jobId} crashed outside failure handling`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
 
       return {
         jobId: created.jobId,
@@ -536,6 +546,12 @@ export class TryOnService {
       throw new NotFoundException('Try-on job not found');
     }
 
+    // The column is free text in the database; only trust known codes.
+    const parsedFailureCode = TryOnFailureCodeSchema.safeParse(job.failureCode);
+    const failureCode = parsedFailureCode.success
+      ? parsedFailureCode.data
+      : null;
+
     return {
       job: {
         id: job.id,
@@ -544,11 +560,9 @@ export class TryOnService {
         productName: job.product.name,
         sourceImageId: job.sourceImageId,
         status: job.status,
-        failureCode: job.failureCode as TryOnJobSummary['failureCode'],
-        failureReason: job.failureCode
-          ? TRY_ON_FAILURE_MESSAGES[
-              job.failureCode as keyof typeof TRY_ON_FAILURE_MESSAGES
-            ]
+        failureCode,
+        failureReason: failureCode
+          ? TRY_ON_FAILURE_MESSAGES[failureCode]
           : null,
         signedResultUrl: job.resultObjectKey
           ? this.r2Service.createSignedReadUrl(job.resultObjectKey)
@@ -730,6 +744,7 @@ export class TryOnService {
               productId: job.productId,
               assetVersion,
               providerName: this.generationService.name,
+              providerModel: this.generationService.model,
             })
           : `legacy:${job.id}`;
 
@@ -1050,6 +1065,7 @@ export class TryOnService {
     productId: string;
     assetVersion: string;
     providerName: string;
+    providerModel: string;
   }): string {
     return hashBuffer(
       Buffer.from(
@@ -1058,6 +1074,7 @@ export class TryOnService {
           input.productId,
           input.assetVersion,
           input.providerName,
+          input.providerModel,
           TRY_ON_PROMPT_VERSION,
         ].join(':'),
       ),

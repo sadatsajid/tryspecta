@@ -33,6 +33,10 @@ const PROVIDER_NAME = 'gemini';
 export class GeminiProvider implements ITryOnGenerationService {
   readonly name = PROVIDER_NAME;
 
+  get model(): string {
+    return readGeminiModel();
+  }
+
   async generate(input: TryOnGenerationInput): Promise<TryOnGenerationResult> {
     const startedAt = Date.now();
     const response = await providerFetch(
