@@ -13,13 +13,17 @@ import { PhotoScreeningService } from './photo-screening.service';
 import { ResultQualityService } from './result-quality.service';
 import { ServerValidatorService } from './server-validator';
 import { TryOnController } from './try-on.controller';
+import { TryOnJobQueue } from './try-on-job.queue';
 import { TryOnService } from './try-on.service';
+import { TryOnWorker } from './try-on.worker';
 
 @Module({
   imports: [PrismaModule, ProductAssetsModule],
   controllers: [TryOnController],
   providers: [
     TryOnService,
+    TryOnJobQueue,
+    TryOnWorker,
     ServerValidatorService,
     PhotoScreeningService,
     { provide: PHOTO_CHECK_SERVICE, useClass: GeminiPhotoCheckProvider },
@@ -30,6 +34,6 @@ import { TryOnService } from './try-on.service';
     GeminiProvider,
     FalProvider,
   ],
-  exports: [TryOnService],
+  exports: [TryOnService, TryOnWorker],
 })
 export class TryOnModule {}

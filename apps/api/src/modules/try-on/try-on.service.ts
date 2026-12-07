@@ -27,7 +27,6 @@ import type {
   TryOnSourceImageSummary,
   TryOnSourceImagesResponse,
   TryOnErrorCode,
-  TryOnFailureCode,
   TryOnPhotoWarning,
 } from '@repo/types';
 import { createHash, randomUUID } from 'node:crypto';
@@ -58,9 +57,13 @@ import {
   detectResultMimeType,
   normalizeSourceImage,
 } from './try-on.images';
+import {
+  TRY_ON_JOB_MAX_ATTEMPTS,
+  TryOnJobQueue,
+  type ClaimedTryOnJob,
+} from './try-on-job.queue';
 import { TRY_ON_PROMPT_VERSION, buildTryOnPrompt } from './try-on.prompt';
 
-const STALE_JOB_AFTER_MS = 5 * 60 * 1000;
 const PRODUCT_ASSET_FETCH_TIMEOUT_MS = 15_000;
 const SOURCE_IMAGE_THUMBNAIL_SIZE = 320;
 const SOURCE_IMAGE_THUMBNAIL_QUALITY = 88;
@@ -81,6 +84,7 @@ export class TryOnService {
     private readonly serverValidatorService: ServerValidatorService,
     private readonly photoScreeningService: PhotoScreeningService,
     private readonly resultQualityService: ResultQualityService,
+    private readonly jobQueue: TryOnJobQueue,
   ) {}
 
   createUploadTarget(
@@ -515,17 +519,7 @@ export class TryOnService {
         };
       });
 
-      // Runs in the background. processJob records its own failures; this
-      // catch only guards against an unhandled rejection crashing the process
-      // (for example a database error while claiming the job). Such a job
-      // stays pending and the stale sweep refunds it.
-      this.processJob(created.jobId).catch((error: unknown) => {
-        this.logger.error(
-          `Try-on job ${created.jobId} crashed outside failure handling`,
-          error instanceof Error ? error.stack : String(error),
-        );
-      });
-
+      // The job is now in the queue (the job table); a worker claims it.
       return {
         jobId: created.jobId,
         status: 'pending',
@@ -547,7 +541,7 @@ export class TryOnService {
   }
 
   async getJob(userId: string, jobId: string): Promise<TryOnJobResponse> {
-    await this.sweepStaleJob(userId, jobId);
+    await this.expireOverdueJob(userId, jobId);
 
     const job = await this.prisma.tryOnJob.findFirst({
       where: {
@@ -680,16 +674,13 @@ export class TryOnService {
    * call that moves the job from `pending` to `processing` does any work, and a
    * result is only recorded while the job is still `processing`.
    */
-  private async processJob(jobId: string): Promise<void> {
-    const claimed = await this.prisma.tryOnJob.updateMany({
-      where: { id: jobId, status: 'pending' },
-      data: { status: 'processing', startedAt: new Date() },
-    });
-
-    if (claimed.count === 0) {
-      return;
-    }
-
+  /**
+   * Runs one attempt of a job the queue has claimed. Records its own outcome:
+   * done, retried later, or failed and refunded. Only throws if the database
+   * is unreachable, in which case the lease recovery retries the job.
+   */
+  async runClaimedJob(claimed: ClaimedTryOnJob): Promise<void> {
+    const jobId = claimed.id;
     const job = await this.prisma.tryOnJob.findUnique({
       where: { id: jobId },
       include: {
@@ -703,11 +694,18 @@ export class TryOnService {
       },
     });
 
-    if (!job) {
+    if (
+      !job ||
+      job.status !== 'processing' ||
+      job.attemptCount !== claimed.attempt
+    ) {
+      // Another attempt owns the job now, or it already finished.
       return;
     }
 
     let uploadedResultKey: string | null = null;
+    // A legacy raw upload must survive until the job can no longer retry.
+    let finished = true;
 
     try {
       const [productAsset, sourceObject] = await Promise.all([
@@ -772,7 +770,11 @@ export class TryOnService {
 
       await this.prisma.$transaction(async (tx) => {
         const completed = await tx.tryOnJob.updateMany({
-          where: { id: job.id, status: 'processing' },
+          where: {
+            id: job.id,
+            status: 'processing',
+            attemptCount: claimed.attempt,
+          },
           data: {
             status: 'done',
             resultObjectKey,
@@ -833,14 +835,16 @@ export class TryOnService {
       }
 
       if (error instanceof TryOnJobNoLongerActiveError) {
+        // Another attempt or the deadline sweep owns the job; it cleans up.
+        finished = false;
         this.logger.warn(
-          `Discarded late result for job ${job.id}: job was no longer processing`,
+          `Discarded late result for job ${job.id} attempt ${claimed.attempt}: the attempt no longer owns the job`,
         );
       } else {
-        await this.recordJobFailure(job.id, error);
+        finished = await this.recordAttemptFailure(claimed, error);
       }
     } finally {
-      if (job.sourceObjectKey) {
+      if (finished && job.sourceObjectKey) {
         await this.safeDeleteObject(job.sourceObjectKey);
       }
     }
@@ -897,19 +901,53 @@ export class TryOnService {
     }
   }
 
-  private async recordJobFailure(jobId: string, error: unknown): Promise<void> {
+  /**
+   * Decides what a failed attempt means for the job. A rejection or a
+   * permanent failure ends the job and refunds it; a temporary failure is
+   * retried after a backoff while attempts remain. Returns whether the job is
+   * finished.
+   */
+  private async recordAttemptFailure(
+    claimed: ClaimedTryOnJob,
+    error: unknown,
+  ): Promise<boolean> {
     if (error instanceof TryOnRejectionError) {
-      await this.markJobFailed(jobId, 'rejected', error.code);
-      return;
+      await this.jobQueue.fail(
+        claimed.id,
+        'rejected',
+        error.code,
+        claimed.attempt,
+      );
+      return true;
     }
 
     const systemError = toTryOnSystemError(error);
+    const detail =
+      `${systemError.code}` +
+      (systemError.detail ? ` (${systemError.detail})` : '');
+
+    if (
+      systemError.retryable &&
+      claimed.attempt < TRY_ON_JOB_MAX_ATTEMPTS &&
+      (await this.jobQueue.retryLater(claimed))
+    ) {
+      this.logger.warn(
+        `Try-on job ${claimed.id} attempt ${claimed.attempt}/${TRY_ON_JOB_MAX_ATTEMPTS} failed, retrying: ${detail}`,
+      );
+      return false;
+    }
+
     this.logger.error(
-      `Try-on job ${jobId} failed: ${systemError.code}` +
-        (systemError.detail ? ` (${systemError.detail})` : ''),
+      `Try-on job ${claimed.id} failed on attempt ${claimed.attempt}: ${detail}`,
       error instanceof Error ? error.stack : undefined,
     );
-    await this.markJobFailed(jobId, 'failed', systemError.code);
+    await this.jobQueue.fail(
+      claimed.id,
+      'failed',
+      systemError.code,
+      claimed.attempt,
+    );
+    return true;
   }
 
   private async fetchProductImage(
@@ -956,77 +994,58 @@ export class TryOnService {
     };
   }
 
-  private async sweepStaleJob(userId: string, jobId: string): Promise<void> {
-    const cutoff = new Date(Date.now() - STALE_JOB_AFTER_MS);
-    const staleJob = await this.prisma.tryOnJob.findFirst({
-      where: {
-        id: jobId,
-        userId,
-        status: { in: ['pending', 'processing'] },
-        OR: [
-          {
-            startedAt: {
-              lt: cutoff,
-            },
-          },
-          {
-            startedAt: null,
-            createdAt: {
-              lt: cutoff,
-            },
-          },
-        ],
-      },
-    });
+  /**
+   * Frees jobs whose worker died and ends jobs that took too long. The worker
+   * calls this periodically; it is safe to run from several processes.
+   */
+  async recoverStuckJobs(): Promise<void> {
+    const now = new Date();
 
-    if (!staleJob) {
-      return;
+    for (const job of await this.jobQueue.findExpiredLeases(now)) {
+      const claimed = { id: job.id, attempt: job.attemptCount };
+      if (claimed.attempt < TRY_ON_JOB_MAX_ATTEMPTS) {
+        if (await this.jobQueue.release(claimed)) {
+          this.logger.warn(
+            `Try-on job ${job.id} attempt ${claimed.attempt} exceeded its lease; requeued`,
+          );
+        }
+      } else {
+        await this.finishTimedOut(job.id, claimed.attempt);
+      }
     }
 
-    await this.markJobFailed(staleJob.id, 'failed', 'timed_out');
-    if (staleJob.sourceObjectKey) {
-      await this.safeDeleteObject(staleJob.sourceObjectKey);
+    for (const job of await this.jobQueue.findOverdue(now)) {
+      await this.finishTimedOut(job.id);
     }
   }
 
-  private async markJobFailed(
-    jobId: string,
-    status: 'failed' | 'rejected',
-    failureCode: TryOnFailureCode,
-  ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const job = await tx.tryOnJob.findUnique({
-        where: { id: jobId },
-        select: {
-          id: true,
-          userId: true,
-          status: true,
-        },
-      });
-
-      if (!job || !['pending', 'processing'].includes(job.status)) {
-        return;
-      }
-
-      await tx.tryOnJob.update({
-        where: { id: jobId },
-        data: {
-          status,
-          failureCode,
-          failureReason: TRY_ON_FAILURE_MESSAGES[failureCode],
-          completedAt: new Date(),
-        },
-      });
-
-      await tx.user.update({
-        where: { id: job.userId },
-        data: {
-          tryOnCreditsRemaining: {
-            increment: 1,
-          },
-        },
-      });
+  /**
+   * Ends the user's job if it is past the deadline, so a user is never left
+   * waiting when no worker is running.
+   */
+  private async expireOverdueJob(userId: string, jobId: string): Promise<void> {
+    const [overdue] = await this.jobQueue.findOverdue(new Date(), {
+      userId,
+      jobId,
     });
+    if (overdue) {
+      await this.finishTimedOut(overdue.id);
+    }
+  }
+
+  private async finishTimedOut(jobId: string, attempt?: number): Promise<void> {
+    const failed = await this.jobQueue.fail(
+      jobId,
+      'failed',
+      'timed_out',
+      attempt,
+    );
+    if (failed) {
+      this.logger.warn(`Try-on job ${jobId} timed out and was refunded`);
+      if (failed.sourceObjectKey) {
+        await this.safeDeleteObject(failed.sourceObjectKey);
+      }
+    }
   }
 
   private assertCurrentConsent(consentVersion: string): void {

@@ -1,10 +1,13 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleDestroy {
+export class PrismaService
+  extends PrismaClient
+  implements OnApplicationShutdown
+{
   private readonly pool: Pool;
 
   constructor() {
@@ -26,7 +29,11 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
     this.pool = pool;
   }
 
-  async onModuleDestroy(): Promise<void> {
+  /**
+   * Closes the pool last, after `beforeApplicationShutdown` hooks (such as
+   * the try-on worker draining its jobs) have finished using it.
+   */
+  async onApplicationShutdown(): Promise<void> {
     await this.pool.end();
     await this.$disconnect();
   }

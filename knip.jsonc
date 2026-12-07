@@ -18,9 +18,9 @@
       ]
     },
     "apps/api": {
-      // Main bootstrap, the provider eval CLI (run via the eval:try-on script,
+      // API and worker bootstraps, the provider eval CLI (run via the eval:try-on script,
       // outside the build) and e2e specs are entrypoints.
-      "entry": ["src/main.ts!", "src/eval/main.ts!", "test/**/*.ts"],
+      "entry": ["src/main.ts!", "src/worker.ts!", "src/eval/main.ts!", "test/**/*.ts"],
       "project": [
         "src/**/*.ts!",
         "test/**/*.ts",

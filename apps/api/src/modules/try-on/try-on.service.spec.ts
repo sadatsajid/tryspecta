@@ -26,6 +26,7 @@ import { PhotoScreeningService } from './photo-screening.service';
 import { ResultQualityService } from './result-quality.service';
 import { ServerValidatorService } from './server-validator';
 import { TRY_ON_PROMPT_TEMPLATE, derivePromptVersion } from './try-on.prompt';
+import { TRY_ON_JOB_MAX_ATTEMPTS, TryOnJobQueue } from './try-on-job.queue';
 import { TryOnService } from './try-on.service';
 
 const JOB_ID = '11111111-1111-4111-8111-111111111111';
@@ -46,14 +47,15 @@ async function makeImage(format: 'png' | 'jpeg', size = 512): Promise<Buffer> {
     .toBuffer();
 }
 
-function buildJob() {
+function buildJob(overrides: Record<string, unknown> = {}) {
   return {
     id: JOB_ID,
     userId: USER_ID,
     productId: PRODUCT_ID,
     sourceImageId: SOURCE_IMAGE_ID,
-    sourceObjectKey: null,
+    sourceObjectKey: null as string | null,
     status: 'processing',
+    attemptCount: TRY_ON_JOB_MAX_ATTEMPTS,
     product: { slug: 'aviator', name: 'Aviator' },
     sourceImage: {
       id: SOURCE_IMAGE_ID,
@@ -61,6 +63,7 @@ function buildJob() {
       contentHash: 'hash',
       mimeType: 'image/webp',
     },
+    ...overrides,
   };
 }
 
@@ -70,7 +73,9 @@ interface Harness {
     tryOnJob: {
       updateMany: jest.Mock;
       findUnique: jest.Mock;
+      findUniqueOrThrow: jest.Mock;
       findFirst: jest.Mock;
+      findMany: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
     };
@@ -154,20 +159,19 @@ function createHarness(): Harness {
   const completeUpdateCount = { value: 1 };
   const prisma: Harness['prisma'] = {
     tryOnJob: {
-      // First call claims pending -> processing, second completes processing -> done.
-      updateMany: jest.fn(({ where }: { where: { status: string } }) =>
+      // Completing (-> done) succeeds unless a test says the attempt lost the
+      // job; failing and requeueing always succeed.
+      updateMany: jest.fn(({ data }: { data: { status: string } }) =>
         Promise.resolve({
-          count: where.status === 'pending' ? 1 : completeUpdateCount.value,
+          count: data.status === 'done' ? completeUpdateCount.value : 1,
         }),
       ),
-      findUnique: jest.fn(({ select }: { select?: unknown }) =>
-        Promise.resolve(
-          select
-            ? { id: JOB_ID, userId: USER_ID, status: 'processing' }
-            : buildJob(),
-        ),
+      findUnique: jest.fn(() => Promise.resolve(buildJob())),
+      findUniqueOrThrow: jest.fn(() =>
+        Promise.resolve({ userId: USER_ID, sourceObjectKey: null }),
       ),
       findFirst: jest.fn(() => Promise.resolve(null)),
+      findMany: jest.fn(() => Promise.resolve([])),
       create: jest.fn(() => Promise.resolve({ id: JOB_ID })),
       update: jest.fn(() => Promise.resolve({})),
     },
@@ -264,6 +268,7 @@ function createHarness(): Harness {
     new ServerValidatorService(),
     screening,
     new ResultQualityService(resultCheck as unknown as IResultCheckService),
+    new TryOnJobQueue(prisma as unknown as PrismaService),
   );
 
   return {
@@ -278,12 +283,19 @@ function createHarness(): Harness {
   };
 }
 
-function runJob(service: TryOnService): Promise<void> {
-  return service['processJob'](JOB_ID);
+/**
+ * Runs the job as its final attempt by default, so a failure ends the job.
+ * Retry behaviour is tested with an earlier attempt.
+ */
+function runJob(
+  service: TryOnService,
+  attempt = TRY_ON_JOB_MAX_ATTEMPTS,
+): Promise<void> {
+  return service.runClaimedJob({ id: JOB_ID, attempt });
 }
 
 function failedUpdate(prisma: Harness['prisma']) {
-  return prisma.tryOnJob.update.mock.calls
+  return prisma.tryOnJob.updateMany.mock.calls
     .map(([args]) => args as { data: Record<string, unknown> })
     .find(
       (args) =>
@@ -291,7 +303,7 @@ function failedUpdate(prisma: Harness['prisma']) {
     );
 }
 
-describe('TryOnService.processJob', () => {
+describe('TryOnService.runClaimedJob', () => {
   const originalFetch = global.fetch;
 
   beforeEach(async () => {
@@ -328,14 +340,105 @@ describe('TryOnService.processJob', () => {
     expect(failedUpdate(prisma)).toBeUndefined();
   });
 
-  it('does nothing when the job is no longer pending', async () => {
+  it.each([
+    ['the job already finished', { status: 'failed' }],
+    [
+      'a newer attempt owns the job',
+      { attemptCount: TRY_ON_JOB_MAX_ATTEMPTS + 1 },
+    ],
+  ])('does nothing when %s', async (_, overrides) => {
     const { service, prisma, generation } = createHarness();
-    prisma.tryOnJob.updateMany.mockResolvedValueOnce({ count: 0 });
+    prisma.tryOnJob.findUnique.mockResolvedValueOnce(buildJob(overrides));
 
     await runJob(service);
 
     expect(generation.generate).not.toHaveBeenCalled();
-    expect(prisma.tryOnJob.findUnique).not.toHaveBeenCalled();
+    expect(prisma.tryOnJob.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('completes only if the attempt still owns the job', async () => {
+    const { service, prisma } = createHarness();
+
+    await runJob(service);
+
+    expect(prisma.tryOnJob.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: JOB_ID,
+          status: 'processing',
+          attemptCount: TRY_ON_JOB_MAX_ATTEMPTS,
+        },
+      }),
+    );
+  });
+
+  it('retries a temporary failure later without refunding', async () => {
+    const { service, prisma, generation } = createHarness();
+    prisma.tryOnJob.findUnique.mockResolvedValueOnce(
+      buildJob({ attemptCount: 1 }),
+    );
+    generation.generate.mockRejectedValueOnce(
+      new GenerationProviderError('gemini', 'unavailable', 'HTTP 503'),
+    );
+    const before = Date.now();
+
+    await runJob(service, 1);
+
+    const [[requeue]] = prisma.tryOnJob.updateMany.mock.calls as [
+      [{ where: unknown; data: { status: string; runAfter: Date } }],
+    ];
+    expect(requeue.where).toEqual({
+      id: JOB_ID,
+      status: 'processing',
+      attemptCount: 1,
+    });
+    expect(requeue.data.status).toBe('pending');
+    expect(requeue.data.runAfter.getTime()).toBeGreaterThanOrEqual(
+      before + 15_000,
+    );
+    expect(failedUpdate(prisma)).toBeUndefined();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('fails a permanent failure on the first attempt', async () => {
+    const { service, prisma, generation } = createHarness();
+    prisma.tryOnJob.findUnique.mockResolvedValueOnce(
+      buildJob({ attemptCount: 1 }),
+    );
+    generation.generate.mockRejectedValueOnce(
+      new GenerationProviderError('gemini', 'refused', 'blocked'),
+    );
+
+    await runJob(service, 1);
+
+    expect(failedUpdate(prisma)?.data).toMatchObject({
+      status: 'failed',
+      failureCode: 'provider_refused',
+    });
+    expect(prisma.user.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a legacy raw upload while the job can still retry', async () => {
+    const { service, prisma, r2, generation } = createHarness();
+    prisma.tryOnJob.findUnique.mockResolvedValueOnce(
+      buildJob({
+        attemptCount: 1,
+        sourceImageId: null,
+        sourceImage: null,
+        sourceObjectKey: 'try-on/raw/u/upload.png',
+      }),
+    );
+    r2.getObject.mockResolvedValueOnce({
+      buffer: await makeImage('png', 900),
+      contentType: 'image/png',
+    });
+    generation.generate.mockRejectedValueOnce(
+      new GenerationProviderError('gemini', 'timeout', 'slow'),
+    );
+
+    await runJob(service, 1);
+
+    expect(r2.deleteObject).not.toHaveBeenCalledWith('try-on/raw/u/upload.png');
   });
 
   it('discards a late result when the job was already failed and refunded', async () => {
@@ -351,7 +454,7 @@ describe('TryOnService.processJob', () => {
       string,
     ][];
     expect(r2.deleteObject).toHaveBeenCalledWith(uploadedKey);
-    // No second refund or status change.
+    // No refund or status change: whoever took the job over owns it.
     expect(prisma.user.update).not.toHaveBeenCalled();
     expect(failedUpdate(prisma)).toBeUndefined();
   });
@@ -381,7 +484,7 @@ describe('TryOnService.processJob', () => {
     );
   });
 
-  it('maps a provider timeout to provider_timeout and refunds', async () => {
+  it('maps a provider timeout on the final attempt to provider_timeout and refunds', async () => {
     const { service, prisma, generation } = createHarness();
     generation.generate.mockRejectedValueOnce(
       new GenerationProviderError('gemini', 'timeout', 'no response'),
@@ -819,12 +922,6 @@ describe('TryOnService result quality check', () => {
       harness.prisma.tryOnResult.findUnique.mockResolvedValueOnce(
         cachedRow(verdict),
       );
-      jest
-        .spyOn(
-          harness.service as unknown as { processJob: () => Promise<void> },
-          'processJob',
-        )
-        .mockResolvedValue(undefined);
       return {
         harness,
         response: harness.service.initiate(USER_ID, {
@@ -882,5 +979,91 @@ describe('derivePromptVersion', () => {
     expect(
       derivePromptVersion(`${TRY_ON_PROMPT_TEMPLATE} Extra rule.`),
     ).not.toBe(current);
+  });
+});
+
+describe('TryOnService job queue integration', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('initiate only enqueues: nothing is generated in the API request', async () => {
+    const harness = createHarness();
+    harness.prisma.tryOnSourceImage.findFirst.mockResolvedValueOnce(
+      buildSourceImageRow({ checkVersion: harness.screening.currentVersion }),
+    );
+
+    const response = await harness.service.initiate(USER_ID, {
+      productId: PRODUCT_ID,
+      sourceImageId: SOURCE_IMAGE_ID,
+      consentVersion: TRY_ON_CONSENT_VERSION,
+    });
+
+    expect(response).toMatchObject({ jobId: JOB_ID, status: 'pending' });
+    expect(harness.prisma.tryOnJob.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'pending' }) as unknown,
+      }),
+    );
+    expect(harness.generation.generate).not.toHaveBeenCalled();
+  });
+
+  it('requeues an expired lease while attempts remain, and times out the last attempt', async () => {
+    const harness = createHarness();
+    harness.prisma.tryOnJob.findMany
+      .mockResolvedValueOnce([
+        { id: 'job-a', attemptCount: 1 },
+        { id: 'job-b', attemptCount: TRY_ON_JOB_MAX_ATTEMPTS },
+      ])
+      .mockResolvedValueOnce([]);
+
+    await harness.service.recoverStuckJobs();
+
+    const updates = harness.prisma.tryOnJob.updateMany.mock.calls.map(
+      ([args]) =>
+        args as { where: { id: string }; data: Record<string, unknown> },
+    );
+    expect(updates).toEqual([
+      expect.objectContaining({
+        where: { id: 'job-a', status: 'processing', attemptCount: 1 },
+        data: expect.objectContaining({ status: 'pending' }) as unknown,
+      }),
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'job-b',
+          attemptCount: TRY_ON_JOB_MAX_ATTEMPTS,
+        }) as unknown,
+        data: expect.objectContaining({
+          status: 'failed',
+          failureCode: 'timed_out',
+        }) as unknown,
+      }),
+    ]);
+    expect(harness.prisma.user.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('getJob times out an overdue job so the user is never stuck without a worker', async () => {
+    const harness = createHarness();
+    harness.prisma.tryOnJob.findMany.mockResolvedValueOnce([{ id: JOB_ID }]);
+    harness.prisma.tryOnJob.findFirst.mockResolvedValueOnce(null);
+
+    await harness.service.getJob(USER_ID, JOB_ID).catch(() => undefined);
+
+    expect(harness.prisma.tryOnJob.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: JOB_ID,
+          userId: USER_ID,
+        }) as unknown,
+      }),
+    );
+    expect(failedUpdate(harness.prisma)?.data).toMatchObject({
+      status: 'failed',
+      failureCode: 'timed_out',
+    });
   });
 });
