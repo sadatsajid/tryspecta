@@ -269,6 +269,24 @@ export type TryOnStatus =
   | 'failed'
   | 'rejected';
 
+/** Failures caused by the user's photo. Job status: `rejected`. */
+export type TryOnRejectionCode =
+  | 'unsupported_format'
+  | 'too_small'
+  | 'bad_aspect_ratio';
+
+/** Failures on our side or the provider's. Job status: `failed`, credit refunded. */
+export type TryOnSystemFailureCode =
+  | 'provider_timeout'
+  | 'provider_unavailable'
+  | 'provider_refused'
+  | 'invalid_output'
+  | 'asset_unavailable'
+  | 'timed_out'
+  | 'internal_error';
+
+export type TryOnFailureCode = TryOnRejectionCode | TryOnSystemFailureCode;
+
 export interface ProductAssetSummary {
   id: string;
   productId: string;
@@ -365,6 +383,8 @@ export interface TryOnJobSummary {
   productName: string;
   sourceImageId: string | null;
   status: TryOnStatus;
+  failureCode: TryOnFailureCode | null;
+  /** User-safe message derived from `failureCode`. Never raw provider output. */
   failureReason: string | null;
   signedResultUrl: string | null;
   providerName: string;

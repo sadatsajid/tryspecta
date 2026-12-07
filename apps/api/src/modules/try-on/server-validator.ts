@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import sharp from 'sharp';
+import { TryOnRejectionError } from './try-on.errors';
 
 interface ValidationResult {
   ok: true;
@@ -40,7 +41,7 @@ export class ServerValidatorService {
   async validate(buffer: Buffer): Promise<ValidationResult> {
     const mimeType = detectMimeType(buffer);
     if (!mimeType) {
-      throw new Error('Use a JPG, PNG, or WebP image.');
+      throw new TryOnRejectionError('unsupported_format');
     }
 
     const metadata = await sharp(buffer).metadata();
@@ -48,14 +49,12 @@ export class ServerValidatorService {
     const height = metadata.height ?? 0;
 
     if (width < 800 || height < 800) {
-      throw new Error('Upload a clearer photo at least 800px wide and tall.');
+      throw new TryOnRejectionError('too_small');
     }
 
     const aspectRatio = width / height;
     if (aspectRatio < 0.5 || aspectRatio > 2) {
-      throw new Error(
-        'Use a portrait or near-square photo for more reliable results.',
-      );
+      throw new TryOnRejectionError('bad_aspect_ratio');
     }
 
     return {

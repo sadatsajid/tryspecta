@@ -1,10 +1,12 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { readFalApiKey, readFalEndpointUrl } from '../../config/try-on-env';
-import type {
-  ITryOnGenerationService,
-  TryOnGenerationInput,
-  TryOnGenerationResult,
+import {
+  GenerationProviderError,
+  type ITryOnGenerationService,
+  type TryOnGenerationInput,
+  type TryOnGenerationResult,
 } from './generation.types';
+import { providerFetch, readProviderBody } from './provider-fetch';
 
 type FalResponse =
   | {
@@ -18,7 +20,10 @@ interface FalImagePayload {
   url?: string;
   b64_json?: string;
   base64?: string;
+  content_type?: string;
 }
+
+const PROVIDER_NAME = 'fal';
 
 function extractFirstImage(payload: FalResponse): FalImagePayload | null {
   if (
@@ -40,24 +45,32 @@ function extractFirstImage(payload: FalResponse): FalImagePayload | null {
   return null;
 }
 
-async function downloadImage(url: string): Promise<Buffer> {
-  const response = await fetch(url, { cache: 'no-store' });
-  if (!response.ok) {
-    throw new InternalServerErrorException(
-      'fal.ai returned an unreadable image URL',
-    );
-  }
+async function downloadImage(
+  url: string,
+): Promise<{ buffer: Buffer; mimeType: string | null }> {
+  const response = await providerFetch(PROVIDER_NAME, url, { method: 'GET' });
+  const buffer = await readProviderBody(PROVIDER_NAME, async () =>
+    Buffer.from(await response.arrayBuffer()),
+  );
 
-  return Buffer.from(await response.arrayBuffer());
+  return {
+    buffer,
+    mimeType:
+      response.headers.get('content-type')?.split(';')[0]?.trim() || null,
+  };
 }
 
 @Injectable()
 export class FalProvider implements ITryOnGenerationService {
-  readonly name = 'fal';
+  readonly name = PROVIDER_NAME;
+
+  get model(): string {
+    return readFalEndpointUrl();
+  }
 
   async generate(input: TryOnGenerationInput): Promise<TryOnGenerationResult> {
     const startedAt = Date.now();
-    const response = await fetch(readFalEndpointUrl(), {
+    const response = await providerFetch(PROVIDER_NAME, readFalEndpointUrl(), {
       method: 'POST',
       headers: {
         authorization: `Key ${readFalApiKey()}`,
@@ -75,31 +88,31 @@ export class FalProvider implements ITryOnGenerationService {
         },
         sync_mode: true,
       }),
-      cache: 'no-store',
     });
 
-    if (!response.ok) {
-      const body = await response.text();
-      throw new InternalServerErrorException(
-        `fal.ai generation failed: ${body || response.statusText}`,
-      );
-    }
-
-    const payload = (await response.json()) as FalResponse;
+    const payload = await readProviderBody(
+      PROVIDER_NAME,
+      () => response.json() as Promise<FalResponse>,
+    );
     const firstImage = extractFirstImage(payload);
 
     let resultBuffer: Buffer | null = null;
+    let resultMimeType: string | null = firstImage?.content_type ?? null;
     if (firstImage?.base64) {
       resultBuffer = Buffer.from(firstImage.base64, 'base64');
     } else if (firstImage?.b64_json) {
       resultBuffer = Buffer.from(firstImage.b64_json, 'base64');
     } else if (firstImage?.url) {
-      resultBuffer = await downloadImage(firstImage.url);
+      const downloaded = await downloadImage(firstImage.url);
+      resultBuffer = downloaded.buffer;
+      resultMimeType = downloaded.mimeType ?? resultMimeType;
     }
 
     if (!resultBuffer) {
-      throw new InternalServerErrorException(
-        'fal.ai generation completed without an image payload',
+      throw new GenerationProviderError(
+        PROVIDER_NAME,
+        'refused',
+        'completed without an image payload',
       );
     }
 
@@ -108,6 +121,7 @@ export class FalProvider implements ITryOnGenerationService {
         (payload as { request_id?: string }).request_id ?? input.jobId,
       latencyMs: Date.now() - startedAt,
       resultBuffer,
+      resultMimeType,
     };
   }
 }

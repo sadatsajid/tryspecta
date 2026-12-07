@@ -1,0 +1,60 @@
+import type {
+  TryOnFailureCode,
+  TryOnRejectionCode,
+  TryOnSystemFailureCode,
+} from '@repo/types';
+
+/**
+ * The user's photo cannot be used. Maps to job status `rejected`.
+ */
+export class TryOnRejectionError extends Error {
+  constructor(readonly code: TryOnRejectionCode) {
+    super(TRY_ON_FAILURE_MESSAGES[code]);
+    this.name = 'TryOnRejectionError';
+  }
+}
+
+/**
+ * Something failed on our side or the provider's. Maps to job status `failed`.
+ * `detail` is for server logs only and must never reach the user.
+ */
+export class TryOnSystemError extends Error {
+  constructor(
+    readonly code: TryOnSystemFailureCode,
+    readonly retryable: boolean,
+    readonly detail?: string,
+  ) {
+    super(TRY_ON_FAILURE_MESSAGES[code]);
+    this.name = 'TryOnSystemError';
+  }
+}
+
+/**
+ * Thrown when a job finished generating but is no longer `processing`
+ * (for example the stale sweep already failed and refunded it).
+ */
+export class TryOnJobNoLongerActiveError extends Error {
+  constructor(readonly jobId: string) {
+    super(`Try-on job ${jobId} is no longer processing`);
+    this.name = 'TryOnJobNoLongerActiveError';
+  }
+}
+
+export const TRY_ON_FAILURE_MESSAGES: Record<TryOnFailureCode, string> = {
+  unsupported_format: 'Use a JPG, PNG, or WebP image.',
+  too_small: 'Upload a clearer photo at least 800px wide and tall.',
+  bad_aspect_ratio:
+    'Use a portrait or near-square photo for more reliable results.',
+  provider_timeout:
+    'This try-on took too long on our side. Your credit was refunded.',
+  provider_unavailable:
+    'Our try-on service is busy right now. Your credit was refunded.',
+  provider_refused:
+    'We could not generate this try-on. Your credit was refunded.',
+  invalid_output:
+    'We could not generate a usable image. Your credit was refunded.',
+  asset_unavailable:
+    'This frame is temporarily unavailable for try-on. Your credit was refunded.',
+  timed_out: 'This try-on took too long and your credit was refunded.',
+  internal_error: 'Something went wrong on our side. Your credit was refunded.',
+};

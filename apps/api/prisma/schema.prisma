@@ -312,6 +312,7 @@ model TryOnJob {
   productId         String
   sourceImageId     String?
   status            TryOnStatus  @default(pending)
+  failureCode       String?
   failureReason     String?
   sourceObjectKey   String?
   resultObjectKey   String?

@@ -1,9 +1,12 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, TryOnStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { TryOnFailureCodeSchema } from '@repo/validators';
 import type {
   CreateTryOnSourceImageResponse,
   CreateTryOnUploadUrlResponse,
@@ -18,16 +21,46 @@ import type {
   TryOnResultsResponse,
   TryOnSourceImageSummary,
   TryOnSourceImagesResponse,
+  TryOnFailureCode,
+  TryOnSystemFailureCode,
 } from '@repo/types';
 import { createHash, randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GenerationService } from '../../integrations/generation/generation.service';
+import {
+  GenerationProviderError,
+  type GenerationFailureKind,
+} from '../../integrations/generation/generation.types';
 import { R2Service } from '../../integrations/storage/r2.service';
 import { ProductAssetsService } from '../product-assets/product-assets.service';
 import { ServerValidatorService } from './server-validator';
+import {
+  TRY_ON_FAILURE_MESSAGES,
+  TryOnJobNoLongerActiveError,
+  TryOnRejectionError,
+  TryOnSystemError,
+} from './try-on.errors';
+import { TRY_ON_PROMPT_VERSION, buildTryOnPrompt } from './try-on.prompt';
 
-const TRY_ON_PROMPT_VERSION = 'v2-source-image-memory';
+const STALE_JOB_AFTER_MS = 5 * 60 * 1000;
+const PRODUCT_ASSET_FETCH_TIMEOUT_MS = 15_000;
+const RESULT_MIN_DIMENSION = 256;
+
+const RESULT_FORMAT_TO_MIME: Record<string, string> = {
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
+const PROVIDER_FAILURE_CODES: Record<
+  GenerationFailureKind,
+  TryOnSystemFailureCode
+> = {
+  timeout: 'provider_timeout',
+  unavailable: 'provider_unavailable',
+  refused: 'provider_refused',
+};
 const SOURCE_IMAGE_MAX_DIMENSION = 1600;
 const SOURCE_IMAGE_QUALITY = 88;
 const SOURCE_IMAGE_THUMBNAIL_SIZE = 320;
@@ -38,6 +71,8 @@ function hashBuffer(buffer: Buffer): string {
 
 @Injectable()
 export class TryOnService {
+  private readonly logger = new Logger(TryOnService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly productAssetsService: ProductAssetsService,
@@ -68,7 +103,19 @@ export class TryOnService {
 
     try {
       const rawObject = await this.r2Service.getObject(input.objectKey);
-      await this.serverValidatorService.validate(rawObject.buffer);
+      try {
+        await this.serverValidatorService.validate(rawObject.buffer);
+      } catch (error) {
+        if (error instanceof TryOnRejectionError) {
+          throw new UnprocessableEntityException({
+            statusCode: 422,
+            message: error.message,
+            code: error.code,
+          });
+        }
+
+        throw error;
+      }
 
       const normalized = await sharp(rawObject.buffer)
         .rotate()
@@ -346,6 +393,7 @@ export class TryOnService {
       productId: input.productId,
       assetVersion: productAsset.updatedAt.toISOString(),
       providerName: this.generationService.name,
+      providerModel: this.generationService.model,
     });
 
     const cachedResult = await this.prisma.tryOnResult.findUnique({
@@ -440,7 +488,16 @@ export class TryOnService {
         };
       });
 
-      void this.processJob(created.jobId);
+      // Runs in the background. processJob records its own failures; this
+      // catch only guards against an unhandled rejection crashing the process
+      // (for example a database error while claiming the job). Such a job
+      // stays pending and the stale sweep refunds it.
+      this.processJob(created.jobId).catch((error: unknown) => {
+        this.logger.error(
+          `Try-on job ${created.jobId} crashed outside failure handling`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
 
       return {
         jobId: created.jobId,
@@ -489,6 +546,12 @@ export class TryOnService {
       throw new NotFoundException('Try-on job not found');
     }
 
+    // The column is free text in the database; only trust known codes.
+    const parsedFailureCode = TryOnFailureCodeSchema.safeParse(job.failureCode);
+    const failureCode = parsedFailureCode.success
+      ? parsedFailureCode.data
+      : null;
+
     return {
       job: {
         id: job.id,
@@ -497,7 +560,10 @@ export class TryOnService {
         productName: job.product.name,
         sourceImageId: job.sourceImageId,
         status: job.status,
-        failureReason: job.failureReason,
+        failureCode,
+        failureReason: failureCode
+          ? TRY_ON_FAILURE_MESSAGES[failureCode]
+          : null,
         signedResultUrl: job.resultObjectKey
           ? this.r2Service.createSignedReadUrl(job.resultObjectKey)
           : null,
@@ -582,7 +648,21 @@ export class TryOnService {
     };
   }
 
+  /**
+   * Runs one try-on job. Safe to call more than once for the same job: only the
+   * call that moves the job from `pending` to `processing` does any work, and a
+   * result is only recorded while the job is still `processing`.
+   */
   private async processJob(jobId: string): Promise<void> {
+    const claimed = await this.prisma.tryOnJob.updateMany({
+      where: { id: jobId, status: 'pending' },
+      data: { status: 'processing', startedAt: new Date() },
+    });
+
+    if (claimed.count === 0) {
+      return;
+    }
+
     const job = await this.prisma.tryOnJob.findUnique({
       where: { id: jobId },
       include: {
@@ -596,9 +676,11 @@ export class TryOnService {
       },
     });
 
-    if (!job || job.status !== 'pending') {
+    if (!job) {
       return;
     }
+
+    let uploadedResultKey: string | null = null;
 
     try {
       const [productAsset, sourceObject] = await Promise.all([
@@ -608,7 +690,11 @@ export class TryOnService {
           : job.sourceObjectKey
             ? this.r2Service.getObject(job.sourceObjectKey)
             : Promise.reject(
-                new Error('A saved photo is required to generate this try-on.'),
+                new TryOnSystemError(
+                  'internal_error',
+                  false,
+                  'job has neither a saved photo nor a raw upload',
+                ),
               ),
       ]);
 
@@ -617,68 +703,67 @@ export class TryOnService {
         (await this.serverValidatorService.validate(sourceObject.buffer))
           .mimeType;
 
-      const productAssetResponse = await fetch(productAsset.overlayUrl, {
-        cache: 'no-store',
-      });
-      if (!productAssetResponse.ok) {
-        throw new Error(
-          'Product asset could not be loaded for try-on generation.',
-        );
-      }
-
-      const productImageBuffer = Buffer.from(
-        await productAssetResponse.arrayBuffer(),
+      const productImage = await this.fetchProductImage(
+        productAsset.overlayUrl,
       );
-      const productImageMimeType =
-        productAssetResponse.headers
-          .get('content-type')
-          ?.split(';')[0]
-          ?.trim() || 'image/png';
-
-      await this.prisma.tryOnJob.update({
-        where: { id: job.id },
-        data: {
-          status: 'processing',
-          startedAt: new Date(),
-        },
-      });
 
       const generation = await this.generationService.generate({
         jobId: job.id,
-        prompt: this.buildPrompt(job.product.name),
+        prompt: buildTryOnPrompt(job.product.name),
         sourceImage: {
           buffer: sourceObject.buffer,
           mimeType: sourceMimeType,
         },
-        productImage: {
-          buffer: productImageBuffer,
-          mimeType: productImageMimeType,
-        },
+        productImage,
       });
+
+      const resultMimeType = await this.detectResultMimeType(
+        generation.resultBuffer,
+        generation.resultMimeType,
+      );
 
       const resultId = randomUUID();
       const resultObjectKey = this.r2Service.buildResultObjectKey(
         job.userId,
         resultId,
+        resultMimeType,
       );
 
       await this.r2Service.putObject(
         resultObjectKey,
         generation.resultBuffer,
-        'image/png',
+        resultMimeType,
       );
+      uploadedResultKey = resultObjectKey;
 
+      const assetVersion = productAsset.updatedAt.toISOString();
       const cacheKey =
         job.sourceImage && job.sourceImageId
           ? this.buildCacheKey({
               sourceImageContentHash: job.sourceImage.contentHash,
               productId: job.productId,
-              assetVersion: productAsset.updatedAt.toISOString(),
+              assetVersion,
               providerName: this.generationService.name,
+              providerModel: this.generationService.model,
             })
           : `legacy:${job.id}`;
 
       await this.prisma.$transaction(async (tx) => {
+        const completed = await tx.tryOnJob.updateMany({
+          where: { id: job.id, status: 'processing' },
+          data: {
+            status: 'done',
+            resultObjectKey,
+            providerJobId: generation.providerJobId,
+            providerLatencyMs: generation.latencyMs,
+            completedAt: new Date(),
+          },
+        });
+
+        if (completed.count === 0) {
+          throw new TryOnJobNoLongerActiveError(job.id);
+        }
+
         await tx.tryOnResult.create({
           data: {
             id: resultId,
@@ -689,18 +774,7 @@ export class TryOnService {
             cacheKey,
             providerName: this.generationService.name,
             promptVersion: TRY_ON_PROMPT_VERSION,
-            assetVersion: productAsset.updatedAt.toISOString(),
-          },
-        });
-
-        await tx.tryOnJob.update({
-          where: { id: job.id },
-          data: {
-            status: 'done',
-            resultObjectKey,
-            providerJobId: generation.providerJobId,
-            providerLatencyMs: generation.latencyMs,
-            completedAt: new Date(),
+            assetVersion,
           },
         });
 
@@ -713,30 +787,150 @@ export class TryOnService {
           });
         }
       });
-
-      if (job.sourceObjectKey) {
-        await this.safeDeleteObject(job.sourceObjectKey);
-      }
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'We could not complete that try-on.';
+      if (uploadedResultKey) {
+        await this.safeDeleteObject(uploadedResultKey);
+      }
 
-      const nextStatus: TryOnStatus =
-        /upload|photo|image|front-facing|clearer|JPG|PNG|WebP/i.test(message)
-          ? 'rejected'
-          : 'failed';
-
-      await this.markJobFailed(job.id, nextStatus, message);
+      if (error instanceof TryOnJobNoLongerActiveError) {
+        this.logger.warn(
+          `Discarded late result for job ${job.id}: job was no longer processing`,
+        );
+      } else {
+        await this.recordJobFailure(job.id, error);
+      }
+    } finally {
       if (job.sourceObjectKey) {
         await this.safeDeleteObject(job.sourceObjectKey);
       }
     }
   }
 
+  private async recordJobFailure(jobId: string, error: unknown): Promise<void> {
+    if (error instanceof TryOnRejectionError) {
+      await this.markJobFailed(jobId, 'rejected', error.code);
+      return;
+    }
+
+    const systemError = this.toSystemError(error);
+    this.logger.error(
+      `Try-on job ${jobId} failed: ${systemError.code}` +
+        (systemError.detail ? ` (${systemError.detail})` : ''),
+      error instanceof Error ? error.stack : undefined,
+    );
+    await this.markJobFailed(jobId, 'failed', systemError.code);
+  }
+
+  private toSystemError(error: unknown): TryOnSystemError {
+    if (error instanceof TryOnSystemError) {
+      return error;
+    }
+
+    if (error instanceof GenerationProviderError) {
+      return new TryOnSystemError(
+        PROVIDER_FAILURE_CODES[error.kind],
+        error.kind !== 'refused',
+        error.message,
+      );
+    }
+
+    return new TryOnSystemError(
+      'internal_error',
+      false,
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+
+  private async fetchProductImage(
+    url: string,
+  ): Promise<{ buffer: Buffer; mimeType: string }> {
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(PRODUCT_ASSET_FETCH_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new TryOnSystemError(
+        'asset_unavailable',
+        true,
+        `product asset fetch failed: ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+    }
+
+    if (!response.ok) {
+      throw new TryOnSystemError(
+        'asset_unavailable',
+        response.status >= 500,
+        `product asset returned HTTP ${response.status}`,
+      );
+    }
+
+    let buffer: Buffer;
+    try {
+      buffer = Buffer.from(await response.arrayBuffer());
+    } catch (error) {
+      throw new TryOnSystemError(
+        'asset_unavailable',
+        true,
+        `product asset body unreadable: ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+    }
+
+    return {
+      buffer,
+      mimeType:
+        response.headers.get('content-type')?.split(';')[0]?.trim() ||
+        'image/png',
+    };
+  }
+
+  /**
+   * Confirms the provider returned a decodable image of a usable size and
+   * returns its real content type, regardless of what the provider claimed.
+   */
+  private async detectResultMimeType(
+    buffer: Buffer,
+    reportedMimeType: string | null,
+  ): Promise<string> {
+    let format: string | undefined;
+    let width = 0;
+    let height = 0;
+    try {
+      const metadata = await sharp(buffer).metadata();
+      format = metadata.format;
+      width = metadata.width ?? 0;
+      height = metadata.height ?? 0;
+    } catch (error) {
+      throw new TryOnSystemError(
+        'invalid_output',
+        true,
+        `result is not a decodable image (reported ${reportedMimeType ?? 'unknown'}): ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+    }
+
+    const mimeType = format ? RESULT_FORMAT_TO_MIME[format] : undefined;
+    if (!mimeType) {
+      throw new TryOnSystemError(
+        'invalid_output',
+        true,
+        `unsupported result format ${format ?? 'unknown'}`,
+      );
+    }
+
+    if (width < RESULT_MIN_DIMENSION || height < RESULT_MIN_DIMENSION) {
+      throw new TryOnSystemError(
+        'invalid_output',
+        true,
+        `result too small (${width}x${height})`,
+      );
+    }
+
+    return mimeType;
+  }
+
   private async sweepStaleJob(userId: string, jobId: string): Promise<void> {
-    const cutoff = new Date(Date.now() - 5 * 60 * 1000);
+    const cutoff = new Date(Date.now() - STALE_JOB_AFTER_MS);
     const staleJob = await this.prisma.tryOnJob.findFirst({
       where: {
         id: jobId,
@@ -762,11 +956,7 @@ export class TryOnService {
       return;
     }
 
-    await this.markJobFailed(
-      staleJob.id,
-      'failed',
-      'This try-on took too long and your credit was refunded.',
-    );
+    await this.markJobFailed(staleJob.id, 'failed', 'timed_out');
     if (staleJob.sourceObjectKey) {
       await this.safeDeleteObject(staleJob.sourceObjectKey);
     }
@@ -775,7 +965,7 @@ export class TryOnService {
   private async markJobFailed(
     jobId: string,
     status: 'failed' | 'rejected',
-    failureReason: string,
+    failureCode: TryOnFailureCode,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const job = await tx.tryOnJob.findUnique({
@@ -795,7 +985,8 @@ export class TryOnService {
         where: { id: jobId },
         data: {
           status,
-          failureReason,
+          failureCode,
+          failureReason: TRY_ON_FAILURE_MESSAGES[failureCode],
           completedAt: new Date(),
         },
       });
@@ -874,6 +1065,7 @@ export class TryOnService {
     productId: string;
     assetVersion: string;
     providerName: string;
+    providerModel: string;
   }): string {
     return hashBuffer(
       Buffer.from(
@@ -882,6 +1074,7 @@ export class TryOnService {
           input.productId,
           input.assetVersion,
           input.providerName,
+          input.providerModel,
           TRY_ON_PROMPT_VERSION,
         ].join(':'),
       ),
@@ -894,15 +1087,5 @@ export class TryOnService {
     } catch (error) {
       console.warn('[try-on] failed to delete object', objectKey, error);
     }
-  }
-
-  private buildPrompt(productName: string): string {
-    return [
-      'Edit the first image so the person is wearing the eyewear shown in the second image.',
-      'Preserve the person identity, facial features, hair, skin tone, expression, pose, and background naturally.',
-      'Match the frame shape and color faithfully.',
-      'Do not change the person into someone else.',
-      `The eyewear product name is "${productName}".`,
-    ].join(' ');
   }
 }

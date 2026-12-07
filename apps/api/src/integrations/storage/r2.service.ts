@@ -103,8 +103,12 @@ export class R2Service {
     return `try-on/source-thumbs/${userId}/${sourceImageId}.webp`;
   }
 
-  buildResultObjectKey(userId: string, resultId: string): string {
-    return `try-on/results/${userId}/${resultId}.png`;
+  buildResultObjectKey(
+    userId: string,
+    resultId: string,
+    mimeType: string,
+  ): string {
+    return `try-on/results/${userId}/${resultId}.${extensionForMimeType(mimeType)}`;
   }
 
   isAllowedRawObjectKeyForUser(objectKey: string, userId: string): boolean {

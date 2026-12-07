@@ -455,10 +455,16 @@ export function TryOnFlow({
           (currentJob.status === 'failed' || currentJob.status === 'rejected') ? (
             <section className={styles.card}>
               <div className={styles.sectionHeader}>
-                <h2 className={styles.sectionTitle}>Try again with another photo</h2>
+                <h2 className={styles.sectionTitle}>
+                  {currentJob.status === 'rejected'
+                    ? 'Try again with another photo'
+                    : 'This try-on did not finish'}
+                </h2>
                 <p className={styles.sectionBody}>
                   {currentJob.failureReason ??
-                    'This try-on did not complete successfully. Choose a brighter, front-facing photo.'}
+                    (currentJob.status === 'rejected'
+                      ? 'This photo could not be used. Choose a brighter, front-facing photo.'
+                      : 'Something went wrong on our side. Your credit was refunded.')}
                 </p>
               </div>
               <button type="button" onClick={handleRetry} className={styles.primaryButton}>
