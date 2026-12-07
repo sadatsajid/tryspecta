@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { MarketingFooter } from '@/components/landing/marketing-footer';
 import { MarketingHeader } from '@/components/landing/marketing-header';
 import { getCurrentSessionUserId } from '@/features/auth/server/session';
@@ -8,7 +7,8 @@ import { getProductBySlug } from '@/features/catalog/server/catalog-api';
 import { listTryOnSourceImagesForCurrentRequest } from '@/features/try-on/server/try-on-api';
 import { TRY_ON_CONSENT_VERSION } from '@repo/types';
 import { TryOnFlow } from '@/features/try-on/try-on-flow';
-import { ApiConnectionError } from '@/lib/server/api-client';
+import { TryOnLoadError } from '@/features/try-on/try-on-load-error';
+import { ApiRequestError } from '@/lib/server/api-client';
 import styles from './try-on-page.module.css';
 
 interface ProductTryOnPageProps {
@@ -82,21 +82,17 @@ export default async function ProductTryOnPage({
       </>
     );
   } catch (error) {
-    console.error('[products/[slug]/try-on] failed to load product', error);
+    if (error instanceof ApiRequestError && error.status === 404) {
+      notFound();
+    }
 
-    const message =
-      error instanceof ApiConnectionError
-        ? error.message
-        : 'We could not load this frame right now. Refresh in a moment.';
+    console.error('[products/[slug]/try-on] failed to load product', error);
 
     return (
       <>
         <MarketingHeader />
         <main className={styles.page}>
-          <section className={styles.page}>
-            <p>{message}</p>
-            <Link href="/products">Back to products</Link>
-          </section>
+          <TryOnLoadError productSlug={slug} />
         </main>
         <MarketingFooter />
       </>
