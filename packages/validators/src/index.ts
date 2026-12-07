@@ -296,7 +296,8 @@ export const TryOnSystemFailureCodeSchema = z.enum([
   'asset_unavailable',
   'timed_out',
   'internal_error',
-  'check_unavailable'
+  'check_unavailable',
+  'quality_check_failed'
 ]);
 
 export const TryOnFailureCodeSchema = z.union([

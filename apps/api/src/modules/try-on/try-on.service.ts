@@ -36,7 +36,15 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { GenerationService } from '../../integrations/generation/generation.service';
 import { R2Service } from '../../integrations/storage/r2.service';
 import { ProductAssetsService } from '../product-assets/product-assets.service';
+import type {
+  GenerationImageInput,
+  TryOnGenerationResult,
+} from '../../integrations/generation/generation.types';
 import { PhotoScreeningService } from './photo-screening.service';
+import {
+  ResultQualityService,
+  type ResultQualityAssessment,
+} from './result-quality.service';
 import { ServerValidatorService } from './server-validator';
 import {
   TRY_ON_FAILURE_MESSAGES,
@@ -72,6 +80,7 @@ export class TryOnService {
     private readonly r2Service: R2Service,
     private readonly serverValidatorService: ServerValidatorService,
     private readonly photoScreeningService: PhotoScreeningService,
+    private readonly resultQualityService: ResultQualityService,
   ) {}
 
   createUploadTarget(
@@ -432,7 +441,12 @@ export class TryOnService {
       },
     });
 
-    if (cachedResult) {
+    // Under `enforce`, a result that failed the quality check while in shadow
+    // mode is not served again; the new job replaces it on completion.
+    if (
+      cachedResult &&
+      this.resultQualityService.isServable(cachedResult.qualityVerdict)
+    ) {
       await this.prisma.tryOnSourceImage.update({
         where: { id: sourceImage.id },
         data: {
@@ -720,20 +734,15 @@ export class TryOnService {
         productAsset.overlayUrl,
       );
 
-      const generation = await this.generationService.generate({
-        jobId: job.id,
-        prompt: buildTryOnPrompt(job.product.name),
-        sourceImage: {
-          buffer: sourceObject.buffer,
-          mimeType: sourceMimeType,
-        },
-        productImage,
-      });
-
-      const resultMimeType = await detectResultMimeType(
-        generation.resultBuffer,
-        generation.resultMimeType,
-      );
+      const { generation, resultMimeType, quality } =
+        await this.generateCheckedResult(job.id, {
+          productName: job.product.name,
+          sourceImage: {
+            buffer: sourceObject.buffer,
+            mimeType: sourceMimeType,
+          },
+          productImage,
+        });
 
       const resultId = randomUUID();
       const resultObjectKey = this.r2Service.buildResultObjectKey(
@@ -777,6 +786,20 @@ export class TryOnService {
           throw new TryOnJobNoLongerActiveError(job.id);
         }
 
+        // A cached result for the same key exists only if it was not servable
+        // (failed the quality check) or another job finished first. Keep it in
+        // history but stop serving it from the cache.
+        const superseded = await tx.tryOnResult.findUnique({
+          where: { userId_cacheKey: { userId: job.userId, cacheKey } },
+          select: { id: true },
+        });
+        if (superseded) {
+          await tx.tryOnResult.update({
+            where: { id: superseded.id },
+            data: { cacheKey: `replaced:${superseded.id}` },
+          });
+        }
+
         await tx.tryOnResult.create({
           data: {
             id: resultId,
@@ -788,6 +811,10 @@ export class TryOnService {
             providerName: this.generationService.name,
             promptVersion: TRY_ON_PROMPT_VERSION,
             assetVersion,
+            qualityVerdict: quality.verdict,
+            qualityRating: quality.rating,
+            qualityIssues: quality.issues,
+            qualityCheckVersion: quality.version,
           },
         });
 
@@ -815,6 +842,57 @@ export class TryOnService {
     } finally {
       if (job.sourceObjectKey) {
         await this.safeDeleteObject(job.sourceObjectKey);
+      }
+    }
+  }
+
+  /**
+   * Generates a result and checks it. Under `enforce`, a result that fails the
+   * quality check is regenerated once (same job, same credit); a second
+   * failure fails the job with `quality_check_failed`, which refunds it.
+   */
+  private async generateCheckedResult(
+    jobId: string,
+    input: {
+      productName: string;
+      sourceImage: GenerationImageInput;
+      productImage: GenerationImageInput;
+    },
+  ): Promise<{
+    generation: TryOnGenerationResult;
+    resultMimeType: string;
+    quality: ResultQualityAssessment;
+  }> {
+    const mode = this.resultQualityService.mode;
+    const maxAttempts = mode === 'enforce' ? 2 : 1;
+
+    for (let attempt = 1; ; attempt += 1) {
+      const generation = await this.generationService.generate({
+        jobId,
+        prompt: buildTryOnPrompt(input.productName),
+        sourceImage: input.sourceImage,
+        productImage: input.productImage,
+      });
+      const resultMimeType = await detectResultMimeType(
+        generation.resultBuffer,
+        generation.resultMimeType,
+      );
+      const quality = await this.resultQualityService.assess(mode, jobId, {
+        source: input.sourceImage,
+        product: input.productImage,
+        result: { buffer: generation.resultBuffer, mimeType: resultMimeType },
+      });
+
+      if (mode !== 'enforce' || quality.verdict !== 'fail') {
+        return { generation, resultMimeType, quality };
+      }
+
+      if (attempt >= maxAttempts) {
+        throw new TryOnSystemError(
+          'quality_check_failed',
+          false,
+          `failed after ${attempt} attempts: ${quality.issues.join(', ')}`,
+        );
       }
     }
   }

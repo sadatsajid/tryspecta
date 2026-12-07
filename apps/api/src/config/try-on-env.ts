@@ -42,6 +42,35 @@ export function readProviderTimeoutMs(): number {
   return value;
 }
 
+export type ResultCheckMode = 'off' | 'shadow' | 'enforce';
+
+const RESULT_CHECK_MODES: readonly ResultCheckMode[] = [
+  'off',
+  'shadow',
+  'enforce',
+];
+
+/**
+ * `TRYON_RESULT_CHECK`: `shadow` (default) scores every result but never
+ * blocks one, `enforce` regenerates once and then fails a result that does not
+ * pass, `off` skips the check.
+ */
+export function readResultCheckMode(): ResultCheckMode {
+  const raw = process.env.TRYON_RESULT_CHECK?.trim().toLowerCase();
+  if (!raw) {
+    return 'shadow';
+  }
+
+  const mode = RESULT_CHECK_MODES.find((candidate) => candidate === raw);
+  if (!mode) {
+    throw new TryOnConfigError(
+      'TRYON_RESULT_CHECK must be one of off, shadow, enforce',
+    );
+  }
+
+  return mode;
+}
+
 export function readGeminiApiKey(): string {
   return readRequiredEnv('GEMINI_API_KEY');
 }
