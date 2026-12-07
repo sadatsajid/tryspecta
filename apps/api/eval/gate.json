@@ -1,0 +1,6 @@
+{
+  "minSamples": 20,
+  "failureRateBelow": 0.05,
+  "p95LatencyMsBelow": 30000,
+  "meanScoreAtLeast": 0.8
+}

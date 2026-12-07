@@ -3,6 +3,10 @@ import type {
   TryOnRejectionCode,
   TryOnSystemFailureCode,
 } from '@repo/types';
+import {
+  GenerationProviderError,
+  type GenerationFailureKind,
+} from '../../integrations/generation/generation.types';
 
 /**
  * The user's photo cannot be used. Maps to job status `rejected`.
@@ -66,3 +70,33 @@ export const TRY_ON_FAILURE_MESSAGES: Record<TryOnFailureCode, string> = {
   check_unavailable:
     'We could not check this photo right now. Please try again in a moment.',
 };
+
+const PROVIDER_FAILURE_CODES: Record<
+  GenerationFailureKind,
+  TryOnSystemFailureCode
+> = {
+  timeout: 'provider_timeout',
+  unavailable: 'provider_unavailable',
+  refused: 'provider_refused',
+};
+
+/** Maps any non-rejection failure to the system failure code it represents. */
+export function toTryOnSystemError(error: unknown): TryOnSystemError {
+  if (error instanceof TryOnSystemError) {
+    return error;
+  }
+
+  if (error instanceof GenerationProviderError) {
+    return new TryOnSystemError(
+      PROVIDER_FAILURE_CODES[error.kind],
+      error.kind !== 'refused',
+      error.message,
+    );
+  }
+
+  return new TryOnSystemError(
+    'internal_error',
+    false,
+    error instanceof Error ? error.message : String(error),
+  );
+}

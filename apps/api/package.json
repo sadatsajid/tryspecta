@@ -23,7 +23,8 @@
     "typecheck": "pnpm prisma:generate && tsc -p tsconfig.json --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
-    "prisma:seed": "tsx prisma/seed.ts"
+    "prisma:seed": "tsx prisma/seed.ts",
+    "eval:try-on": "tsx src/eval/main.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

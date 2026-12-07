@@ -13,3 +13,7 @@ apps/*/.env.local
 packages/*/.env
 .DS_Store
 .claude
+
+# Try-on provider eval: private selfies and generated results, never committed
+apps/api/eval-data
+apps/api/eval-out
