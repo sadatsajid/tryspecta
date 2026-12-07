@@ -6,6 +6,7 @@ import { MarketingHeader } from '@/components/landing/marketing-header';
 import { getCurrentSessionUserId } from '@/features/auth/server/session';
 import { getProductBySlug } from '@/features/catalog/server/catalog-api';
 import { listTryOnSourceImagesForCurrentRequest } from '@/features/try-on/server/try-on-api';
+import { TRY_ON_CONSENT_VERSION } from '@repo/types';
 import { TryOnFlow } from '@/features/try-on/try-on-flow';
 import { ApiConnectionError } from '@/lib/server/api-client';
 import styles from './try-on-page.module.css';
@@ -63,6 +64,7 @@ export default async function ProductTryOnPage({
         <MarketingHeader />
         <main className={styles.page}>
           <TryOnFlow
+            consentVersion={TRY_ON_CONSENT_VERSION}
             initialJobId={resolvedSearchParams?.jobId ?? null}
             initialSourceImages={sourceImages.items}
             product={{

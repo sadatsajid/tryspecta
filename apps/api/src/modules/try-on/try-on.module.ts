@@ -5,6 +5,9 @@ import { GenerationService } from '../../integrations/generation/generation.serv
 import { GeminiProvider } from '../../integrations/generation/gemini.provider';
 import { R2Service } from '../../integrations/storage/r2.service';
 import { ProductAssetsModule } from '../product-assets/product-assets.module';
+import { GeminiPhotoCheckProvider } from '../../integrations/vision/gemini-photo-check.provider';
+import { PHOTO_CHECK_SERVICE } from '../../integrations/vision/photo-check.types';
+import { PhotoScreeningService } from './photo-screening.service';
 import { ServerValidatorService } from './server-validator';
 import { TryOnController } from './try-on.controller';
 import { TryOnService } from './try-on.service';
@@ -15,6 +18,8 @@ import { TryOnService } from './try-on.service';
   providers: [
     TryOnService,
     ServerValidatorService,
+    PhotoScreeningService,
+    { provide: PHOTO_CHECK_SERVICE, useClass: GeminiPhotoCheckProvider },
     R2Service,
     GenerationService,
     GeminiProvider,

@@ -16,8 +16,9 @@ export function ConsentGate({ checked, onChange }: ConsentGateProps) {
         onChange={(event) => onChange(event.currentTarget.checked)}
       />
       <span>
-        I agree to use this photo to generate my virtual try-on. The raw upload is deleted after
-        the job completes or fails.
+        I am 18 or older and agree that TrySpecta may use this photo to create my virtual
+        try-on. The photo is checked automatically and processed by our AI providers. We keep a
+        copy so I can reuse it, and I can delete it anytime from my saved photos.
       </span>
     </label>
   );

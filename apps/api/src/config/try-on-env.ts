@@ -50,6 +50,10 @@ export function readGeminiModel(): string {
   return process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash-image';
 }
 
+export function readGeminiCheckModel(): string {
+  return process.env.GEMINI_CHECK_MODEL?.trim() || 'gemini-3.5-flash-lite';
+}
+
 export function readFalApiKey(): string {
   return readRequiredEnv('FAL_API_KEY');
 }

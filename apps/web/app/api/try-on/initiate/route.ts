@@ -1,3 +1,5 @@
+import type { TryOnErrorResponse } from '@repo/types';
+import { TryOnErrorCodeSchema } from '@repo/validators';
 import { NextRequest, NextResponse } from 'next/server';
 import { initiateTryOnForCurrentRequest } from '@/features/try-on/server/try-on-api';
 import { ApiRequestError } from '@/lib/server/api-client';
@@ -15,7 +17,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (error instanceof ApiRequestError) {
-      return NextResponse.json({ error: error.message }, { status: error.status });
+      const body: TryOnErrorResponse = { error: error.message };
+      const code = TryOnErrorCodeSchema.safeParse(error.code);
+      if (code.success) {
+        body.code = code.data;
+      }
+      return NextResponse.json(body, { status: error.status });
     }
 
     const message = error instanceof Error ? error.message : 'Failed to initiate try-on';

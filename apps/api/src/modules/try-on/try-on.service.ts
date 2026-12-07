@@ -3,10 +3,15 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { TryOnFailureCodeSchema } from '@repo/validators';
+import { TRY_ON_CONSENT_VERSION } from '@repo/types';
+import {
+  TryOnFailureCodeSchema,
+  TryOnPhotoWarningSchema,
+} from '@repo/validators';
 import type {
   CreateTryOnSourceImageResponse,
   CreateTryOnUploadUrlResponse,
@@ -21,7 +26,9 @@ import type {
   TryOnResultsResponse,
   TryOnSourceImageSummary,
   TryOnSourceImagesResponse,
+  TryOnErrorCode,
   TryOnFailureCode,
+  TryOnPhotoWarning,
   TryOnSystemFailureCode,
 } from '@repo/types';
 import { createHash, randomUUID } from 'node:crypto';
@@ -34,6 +41,7 @@ import {
 } from '../../integrations/generation/generation.types';
 import { R2Service } from '../../integrations/storage/r2.service';
 import { ProductAssetsService } from '../product-assets/product-assets.service';
+import { PhotoScreeningService } from './photo-screening.service';
 import { ServerValidatorService } from './server-validator';
 import {
   TRY_ON_FAILURE_MESSAGES,
@@ -79,6 +87,7 @@ export class TryOnService {
     private readonly generationService: GenerationService,
     private readonly r2Service: R2Service,
     private readonly serverValidatorService: ServerValidatorService,
+    private readonly photoScreeningService: PhotoScreeningService,
   ) {}
 
   createUploadTarget(
@@ -102,20 +111,9 @@ export class TryOnService {
     }
 
     try {
+      this.assertCurrentConsent(input.consentVersion);
       const rawObject = await this.r2Service.getObject(input.objectKey);
-      try {
-        await this.serverValidatorService.validate(rawObject.buffer);
-      } catch (error) {
-        if (error instanceof TryOnRejectionError) {
-          throw new UnprocessableEntityException({
-            statusCode: 422,
-            message: error.message,
-            code: error.code,
-          });
-        }
-
-        throw error;
-      }
+      await this.serverValidatorService.validate(rawObject.buffer);
 
       const normalized = await sharp(rawObject.buffer)
         .rotate()
@@ -149,10 +147,27 @@ export class TryOnService {
       });
 
       if (existing) {
+        const rescreen = this.photoScreeningService.isCurrent(
+          existing.checkVersion,
+        )
+          ? null
+          : await this.photoScreeningService.screen({
+              buffer: normalized.data,
+              mimeType: 'image/webp',
+            });
+
         const updated = await this.prisma.tryOnSourceImage.update({
           where: { id: existing.id },
           data: {
             lastUsedAt: new Date(),
+            consentVersion: input.consentVersion,
+            ...(rescreen
+              ? {
+                  checkVersion: rescreen.version,
+                  checkedAt: new Date(),
+                  checkWarnings: rescreen.warnings,
+                }
+              : {}),
           },
         });
 
@@ -161,6 +176,12 @@ export class TryOnService {
           deduplicated: true,
         };
       }
+
+      // Screen before anything is stored: a rejected photo leaves no trace.
+      const screening = await this.photoScreeningService.screen({
+        buffer: normalized.data,
+        mimeType: 'image/webp',
+      });
 
       const sourceImageId = randomUUID();
       const objectKey = this.r2Service.buildSourceImageObjectKey(
@@ -201,6 +222,9 @@ export class TryOnService {
             consentVersion: input.consentVersion,
             isDefault: existingCount === 0,
             lastUsedAt: new Date(),
+            checkVersion: screening.version,
+            checkedAt: new Date(),
+            checkWarnings: screening.warnings,
           },
         });
       });
@@ -209,6 +233,8 @@ export class TryOnService {
         sourceImage: this.toTryOnSourceImageSummary(sourceImage),
         deduplicated: false,
       };
+    } catch (error) {
+      throw this.toHttpError(error);
     } finally {
       await this.safeDeleteObject(input.objectKey);
     }
@@ -386,6 +412,14 @@ export class TryOnService {
 
     if (!user) {
       throw new NotFoundException('User not found');
+    }
+
+    this.assertCurrentConsent(input.consentVersion);
+    // Photos saved before screening existed, or under an older screening
+    // version, are screened now: before any cached result is served or a
+    // credit is spent.
+    if (!this.photoScreeningService.isCurrent(sourceImage.checkVersion)) {
+      await this.rescreenSourceImage(sourceImage);
     }
 
     const cacheKey = this.buildCacheKey({
@@ -1002,6 +1036,68 @@ export class TryOnService {
     });
   }
 
+  private assertCurrentConsent(consentVersion: string): void {
+    if (consentVersion !== TRY_ON_CONSENT_VERSION) {
+      throw new ConflictException({
+        statusCode: 409,
+        message:
+          'Our try-on consent has been updated. Please review and accept it to continue.',
+        code: 'consent_outdated' satisfies TryOnErrorCode,
+      });
+    }
+  }
+
+  private async rescreenSourceImage(sourceImage: {
+    id: string;
+    objectKey: string;
+    mimeType: string;
+  }): Promise<void> {
+    try {
+      const object = await this.r2Service.getObject(sourceImage.objectKey);
+      const screening = await this.photoScreeningService.screen({
+        buffer: object.buffer,
+        mimeType: sourceImage.mimeType,
+      });
+      await this.prisma.tryOnSourceImage.update({
+        where: { id: sourceImage.id },
+        data: {
+          checkVersion: screening.version,
+          checkedAt: new Date(),
+          checkWarnings: screening.warnings,
+        },
+      });
+    } catch (error) {
+      throw this.toHttpError(error);
+    }
+  }
+
+  /**
+   * Maps photo rejections and checker outages to HTTP errors that carry a
+   * stable `code`. Other errors pass through unchanged.
+   */
+  private toHttpError(error: unknown): unknown {
+    if (error instanceof TryOnRejectionError) {
+      return new UnprocessableEntityException({
+        statusCode: 422,
+        message: error.message,
+        code: error.code,
+      });
+    }
+
+    if (
+      error instanceof TryOnSystemError &&
+      error.code === 'check_unavailable'
+    ) {
+      return new ServiceUnavailableException({
+        statusCode: 503,
+        message: error.message,
+        code: error.code,
+      });
+    }
+
+    return error;
+  }
+
   private toTryOnSourceImageSummary(input: {
     id: string;
     objectKey: string;
@@ -1010,6 +1106,7 @@ export class TryOnService {
     height: number;
     sizeBytes: number;
     isDefault: boolean;
+    checkWarnings: string[];
     lastUsedAt: Date;
     createdAt: Date;
   }): TryOnSourceImageSummary {
@@ -1023,6 +1120,10 @@ export class TryOnService {
       height: input.height,
       sizeBytes: input.sizeBytes,
       isDefault: input.isDefault,
+      warnings: input.checkWarnings.filter(
+        (warning): warning is TryOnPhotoWarning =>
+          TryOnPhotoWarningSchema.safeParse(warning).success,
+      ),
       lastUsedAt: input.lastUsedAt.toISOString(),
       createdAt: input.createdAt.toISOString(),
     };

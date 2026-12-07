@@ -281,7 +281,11 @@ export const TryOnStatusSchema = z.enum([
 export const TryOnRejectionCodeSchema = z.enum([
   'unsupported_format',
   'too_small',
-  'bad_aspect_ratio'
+  'bad_aspect_ratio',
+  'no_face',
+  'multiple_faces',
+  'face_not_visible',
+  'unsafe_content'
 ]);
 
 export const TryOnSystemFailureCodeSchema = z.enum([
@@ -291,13 +295,21 @@ export const TryOnSystemFailureCodeSchema = z.enum([
   'invalid_output',
   'asset_unavailable',
   'timed_out',
-  'internal_error'
+  'internal_error',
+  'check_unavailable'
 ]);
 
 export const TryOnFailureCodeSchema = z.union([
   TryOnRejectionCodeSchema,
   TryOnSystemFailureCodeSchema
 ]);
+
+export const TryOnErrorCodeSchema = z.union([
+  TryOnFailureCodeSchema,
+  z.literal('consent_outdated')
+]);
+
+export const TryOnPhotoWarningSchema = z.enum(['wearing_glasses']);
 
 export const ProductAssetSummarySchema = z.object({
   id: z.uuid(),
@@ -335,6 +347,7 @@ export const TryOnSourceImageSummarySchema = z.object({
   height: z.int().min(1),
   sizeBytes: z.int().min(1),
   isDefault: z.boolean(),
+  warnings: z.array(TryOnPhotoWarningSchema),
   lastUsedAt: z.string(),
   createdAt: z.string()
 });
