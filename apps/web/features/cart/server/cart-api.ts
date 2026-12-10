@@ -11,15 +11,11 @@ import {
 import { apiRequest } from '@/lib/server/api-client';
 import { getExistingGuestId } from '@/lib/server/guest-cookie';
 
-export async function getCart(): Promise<CartResponse> {
-  const response = await apiRequest('/cart', {
-    method: 'GET',
-    includeGuestId: true
-  });
-  const payload: unknown = await response.json();
-  return CartResponseSchema.parse(payload);
-}
-
+/**
+ * Reads the visitor's cart without creating a guest cookie, so it is safe in
+ * Server Components. Returns `null` when the visitor has no guest cookie yet
+ * (nothing has been added to a cart).
+ */
 export async function getCartIfPresent(): Promise<CartResponse | null> {
   const guestId = await getExistingGuestId();
   if (!guestId) {
@@ -28,7 +24,7 @@ export async function getCartIfPresent(): Promise<CartResponse | null> {
 
   const response = await apiRequest('/cart', {
     method: 'GET',
-    includeGuestId: true
+    guestId: 'read'
   });
   const payload: unknown = await response.json();
   return CartResponseSchema.parse(payload);
@@ -40,7 +36,7 @@ export async function addToCart(
 ): Promise<CartResponse> {
   const response = await apiRequest('/cart/items', {
     method: 'POST',
-    includeGuestId: true,
+    guestId: 'ensure',
     body: JSON.stringify({
       productId,
       quantity
@@ -56,7 +52,7 @@ export async function updateCartItem(
 ): Promise<CartResponse> {
   const response = await apiRequest(`/cart/items/${itemId}`, {
     method: 'PATCH',
-    includeGuestId: true,
+    guestId: 'ensure',
     body: JSON.stringify({
       quantity
     })
@@ -68,7 +64,7 @@ export async function updateCartItem(
 export async function removeCartItem(itemId: string): Promise<CartResponse> {
   const response = await apiRequest(`/cart/items/${itemId}`, {
     method: 'DELETE',
-    includeGuestId: true
+    guestId: 'ensure'
   });
   const payload: unknown = await response.json();
   return CartResponseSchema.parse(payload);
@@ -77,7 +73,7 @@ export async function removeCartItem(itemId: string): Promise<CartResponse> {
 export async function clearCart(): Promise<CartResponse> {
   const response = await apiRequest('/cart/items', {
     method: 'DELETE',
-    includeGuestId: true
+    guestId: 'ensure'
   });
   const payload: unknown = await response.json();
   return CartResponseSchema.parse(payload);
@@ -89,7 +85,7 @@ export async function buyNow(
 ): Promise<BuyNowResponse> {
   const response = await apiRequest('/cart/buy-now', {
     method: 'POST',
-    includeGuestId: true,
+    guestId: 'ensure',
     body: JSON.stringify({
       productId,
       quantity

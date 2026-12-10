@@ -5,7 +5,7 @@ import { MarketingFooter } from '@/components/landing/marketing-footer';
 import { MarketingHeader } from '@/components/landing/marketing-header';
 import { CartItemControls } from '@/features/cart/components/cart-item-controls';
 import { updateCartItemsAction } from '@/features/cart/server/actions';
-import { getCart } from '@/features/cart/server/cart-api';
+import { getCartIfPresent } from '@/features/cart/server/cart-api';
 import styles from './cart-page.module.css';
 
 export const metadata: Metadata = {
@@ -24,14 +24,16 @@ function formatPrice(priceCents: number, currency: string): string {
 }
 
 export default async function CartPage() {
-  const { cart } = await getCart();
+  // No guest cookie yet means nothing was ever added: render an empty cart.
+  // The cookie is created by the add-to-cart Server Action, not here.
+  const cart = (await getCartIfPresent())?.cart;
 
   return (
     <>
       <MarketingHeader hideCartButton />
       <main className={styles.page}>
         <h1 className={styles.title}>Your Cart</h1>
-        {cart.items.length === 0 ? (
+        {!cart || cart.items.length === 0 ? (
           <section className={styles.empty}>
             <p>Your cart is empty.</p>
             <Link href="/products" className={styles.link}>
