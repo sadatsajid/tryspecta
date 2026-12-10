@@ -28,7 +28,7 @@ export async function getCheckoutPreviewFromCart(
   const response = await apiRequest('/checkout/preview/from-cart', {
     method: 'POST',
     accessToken,
-    includeGuestId: true,
+    guestId: 'read',
     body: JSON.stringify(promoCode ? { promoCode } : {}),
   });
   const json: unknown = await response.json();
@@ -61,7 +61,7 @@ export async function createCheckoutSessionFromCart(
   const response = await apiRequest('/checkout/session/from-cart', {
     method: 'POST',
     accessToken,
-    includeGuestId: true,
+    guestId: 'read',
     body: JSON.stringify(promoCode ? { promoCode } : {}),
   });
   const json: unknown = await response.json();

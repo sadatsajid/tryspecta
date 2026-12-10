@@ -6,7 +6,7 @@ import {
   isApiFetchDebugEnabled,
   normalizeForLog,
 } from './api-fetch-logger';
-import { getOrSetGuestId } from './guest-cookie';
+import { getExistingGuestId, getOrSetGuestId } from './guest-cookie';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:3001';
 const DEV_FETCH_RETRY_DELAYS_MS = [150, 300, 600, 1200] as const;
@@ -105,8 +105,18 @@ function resolveApiErrorMessage(status: number, body: string): string {
   return body || `API request failed with status ${status}`;
 }
 
+/**
+ * How the guest cart cookie is used for this request:
+ * - `read`: send the existing guest id if the visitor has one; never set a
+ *   cookie. Safe in Server Components.
+ * - `ensure`: create the guest cookie when missing. Setting cookies is only
+ *   allowed in Server Functions and Route Handlers, so use this only from
+ *   code reached by those (e.g. cart mutations called by Server Actions).
+ */
+export type GuestIdMode = 'read' | 'ensure';
+
 interface ApiRequestOptions extends RequestInit {
-  includeGuestId?: boolean;
+  guestId?: GuestIdMode;
   /** Bearer token for authenticated API routes (e.g. GET /users/me). */
   accessToken?: string;
 }
@@ -121,9 +131,14 @@ export async function apiRequest(
     headers.set('content-type', 'application/json');
   }
 
-  if (options.includeGuestId) {
-    const guestId = await getOrSetGuestId();
-    headers.set('x-guest-id', guestId);
+  if (options.guestId) {
+    const guestId =
+      options.guestId === 'ensure'
+        ? await getOrSetGuestId()
+        : await getExistingGuestId();
+    if (guestId) {
+      headers.set('x-guest-id', guestId);
+    }
   }
 
   if (options.accessToken) {
